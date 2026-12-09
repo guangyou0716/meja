@@ -1,0 +1,206 @@
+import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
+import { formatRM, MAX_QTY, type OrderLine } from '@meja/domain';
+import { OrderStore } from '../state/order-store';
+
+/** The cart: lines with choices and price, change quantity, then place the order for the table. */
+@Component({
+  selector: 'app-cart',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <section aria-labelledby="cart-title" class="cart" data-testid="cart">
+      <h2 id="cart-title" tabindex="-1">Your order · {{ store.table()?.label }}</h2>
+      @if (store.pricedCart().length === 0) {
+        <p class="muted" data-testid="cart-empty">Nothing in your order yet.</p>
+        <button type="button" class="btn" (click)="back.emit()">Back to menu</button>
+      } @else {
+        <ul class="lines">
+          @for (p of store.pricedCart(); track p.index) {
+            <li class="line" data-testid="cart-line">
+              @if (p.priced.ok) {
+                <div class="line__main">
+                  <span class="line__name">{{ p.priced.value.name }}</span>
+                  <span class="line__price">{{ rm(p.priced.value.lineTotal) }}</span>
+                </div>
+                @if (p.priced.value.options.length > 0) {
+                  <p class="line__opts">{{ options(p.priced.value) }}</p>
+                }
+                @if (p.priced.value.note) {
+                  <p class="line__opts">Note: {{ p.priced.value.note }}</p>
+                }
+              } @else {
+                <p class="error" role="alert" data-testid="line-error">
+                  {{ p.priced.error.message }}
+                </p>
+              }
+              <div
+                class="qty"
+                role="group"
+                [attr.aria-label]="'Quantity of ' + nameOf(p.line.itemId)"
+              >
+                <button
+                  type="button"
+                  class="btn btn--icon"
+                  [attr.aria-label]="
+                    p.line.qty === 1 ? 'Remove ' + nameOf(p.line.itemId) : 'One less'
+                  "
+                  (click)="store.setQty(p.index, p.line.qty - 1)"
+                >
+                  −
+                </button>
+                <output data-testid="line-qty">{{ p.line.qty }}</output>
+                <button
+                  type="button"
+                  class="btn btn--icon"
+                  aria-label="One more"
+                  [disabled]="p.line.qty >= maxQty"
+                  (click)="store.setQty(p.index, p.line.qty + 1)"
+                >
+                  +
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+        <p class="total">
+          <span>Total</span>
+          <strong data-testid="cart-total">{{ rm(store.cartTotal()) }}</strong>
+        </p>
+        <p class="muted small">
+          Each stall gets its own part of the order. Pay each stall when your food comes.
+        </p>
+        @if (error()) {
+          <p class="error" role="alert" data-testid="place-error">{{ error() }}</p>
+        }
+        <div class="actions">
+          <button type="button" class="btn btn--quiet" (click)="back.emit()">Add more</button>
+          <button
+            type="button"
+            class="btn btn--primary"
+            data-testid="place-order"
+            [disabled]="hasBadLine()"
+            (click)="place()"
+          >
+            Place order
+          </button>
+        </div>
+      }
+    </section>
+  `,
+  styles: `
+    .cart {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    h2 {
+      margin: 0;
+      font-size: 1.3rem;
+    }
+    h2:focus {
+      outline: none;
+    }
+    .lines {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .line {
+      background: #fff;
+      border: 1px solid #e7e0d6;
+      border-radius: 0.6rem;
+      padding: 0.6rem 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    .line__main {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-weight: 600;
+    }
+    .line__name {
+      overflow-wrap: anywhere;
+    }
+    .line__price {
+      white-space: nowrap;
+    }
+    .line__opts {
+      margin: 0;
+      color: #57534e;
+      font-size: 0.95rem;
+      overflow-wrap: anywhere;
+    }
+    .qty {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .qty output {
+      min-width: 2ch;
+      text-align: center;
+    }
+    .total {
+      display: flex;
+      justify-content: space-between;
+      font-size: 1.15rem;
+      margin: 0;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      justify-content: space-between;
+    }
+    .muted {
+      margin: 0;
+      color: #57534e;
+    }
+    .small {
+      font-size: 0.9rem;
+    }
+    .error {
+      margin: 0;
+      color: #991b1b;
+      background: #fef2f2;
+      border-radius: 0.5rem;
+      padding: 0.5rem 0.75rem;
+    }
+  `
+})
+export class Cart {
+  readonly store = inject(OrderStore);
+  readonly back = output<void>();
+  readonly placed = output<string>();
+  readonly error = signal('');
+  readonly maxQty = MAX_QTY;
+
+  rm(sen: number): string {
+    return formatRM(sen);
+  }
+
+  options(line: OrderLine): string {
+    return line.options.map((o) => o.optionName).join(', ');
+  }
+
+  nameOf(itemId: string): string {
+    return this.store.shop().items.find((i) => i.id === itemId)?.name ?? itemId;
+  }
+
+  hasBadLine(): boolean {
+    return this.store.pricedCart().some((p) => !p.priced.ok);
+  }
+
+  place(): void {
+    this.error.set('');
+    const r = this.store.place();
+    if (r.ok) {
+      this.placed.emit(r.value.order.id);
+      return;
+    }
+    this.error.set(r.error === 'no_table' ? 'Choose your table first.' : r.error.message);
+  }
+}

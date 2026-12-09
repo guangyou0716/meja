@@ -1,0 +1,152 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { formatRM, type Order, type OrderLine, type TicketStatus } from '@meja/domain';
+import { OrderStore } from '../state/order-store';
+
+const LABEL: Record<TicketStatus, string> = {
+  new: 'Sent to stall',
+  preparing: 'Being made',
+  ready: 'Ready',
+  served: 'Served',
+  cancelled: 'Cancelled'
+};
+
+/** The orders placed from this phone for this table, with each stall's part and its status. */
+@Component({
+  selector: 'app-order-status',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <section aria-labelledby="orders-title" class="orders" data-testid="orders">
+      <h2 id="orders-title" tabindex="-1">Orders for {{ store.table()?.label }}</h2>
+      @for (order of store.myOrders(); track order.id) {
+        <article class="order" data-testid="order">
+          <h3>Order at {{ time(order) }} · {{ rm(order.total) }}</h3>
+          <ul class="tickets">
+            @for (t of store.ticketsOf(order.id); track t.id) {
+              <li class="ticket" data-testid="ticket">
+                <div class="ticket__head">
+                  <span class="ticket__stall">{{ t.stallName }}</span>
+                  <span class="badge" [attr.data-status]="t.status" data-testid="ticket-status">
+                    {{ label(t.status) }}
+                  </span>
+                </div>
+                <p class="ticket__lines">{{ linesOf(t.lines) }}</p>
+                <p class="ticket__pay">Pay this stall {{ rm(t.total) }}</p>
+                @if (t.cancelReason) {
+                  <p class="ticket__lines">Reason: {{ t.cancelReason }}</p>
+                }
+              </li>
+            }
+          </ul>
+        </article>
+      } @empty {
+        <p class="muted" data-testid="orders-empty">
+          No orders from this phone for this table yet.
+        </p>
+      }
+    </section>
+  `,
+  styles: `
+    .orders {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+    h2 {
+      margin: 0;
+      font-size: 1.3rem;
+    }
+    h2:focus {
+      outline: none;
+    }
+    h3 {
+      margin: 0 0 0.5rem;
+      font-size: 1rem;
+    }
+    .tickets {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .ticket {
+      background: #fff;
+      border: 1px solid #e7e0d6;
+      border-radius: 0.6rem;
+      padding: 0.6rem 0.85rem;
+    }
+    .ticket__head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .ticket__stall {
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+    .ticket__lines,
+    .ticket__pay {
+      margin: 0.3rem 0 0;
+      color: #44403c;
+      overflow-wrap: anywhere;
+    }
+    .badge {
+      border-radius: 999px;
+      padding: 0.15rem 0.65rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      background: #e0f2fe;
+      color: #075985;
+    }
+    .badge[data-status='preparing'] {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .badge[data-status='ready'] {
+      background: #dcfce7;
+      color: #166534;
+    }
+    .badge[data-status='served'] {
+      background: #f5f5f4;
+      color: #44403c;
+    }
+    .badge[data-status='cancelled'] {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+    .muted {
+      margin: 0;
+      color: #57534e;
+    }
+  `
+})
+export class OrderStatus {
+  readonly store = inject(OrderStore);
+
+  rm(sen: number): string {
+    return formatRM(sen);
+  }
+
+  label(s: TicketStatus): string {
+    return LABEL[s];
+  }
+
+  /** HH:MM of the order, in the phone's own time zone. */
+  time(order: Order): string {
+    const d = new Date(order.placedAt);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  /** "2 × Kopi (Iced (ais), Condensed milk, Normal)", one item after another. */
+  linesOf(lines: readonly OrderLine[]): string {
+    return lines
+      .map((l) => {
+        const opts = l.options.map((o) => o.optionName).join(', ');
+        return `${l.qty} × ${l.name}${opts ? ` (${opts})` : ''}`;
+      })
+      .join('; ');
+  }
+}

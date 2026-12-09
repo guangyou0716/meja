@@ -1,0 +1,123 @@
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { App } from './app';
+import { testProviders } from './state/test-utils';
+
+async function render(search = ''): Promise<{ fixture: ComponentFixture<App>; el: HTMLElement }> {
+  history.replaceState(null, '', `/${search}`);
+  TestBed.configureTestingModule({ imports: [App], providers: testProviders() });
+  const fixture = TestBed.createComponent(App);
+  await fixture.whenStable();
+  return { fixture, el: fixture.nativeElement as HTMLElement };
+}
+
+function byText(el: HTMLElement, selector: string, text: string): HTMLElement {
+  const found = [...el.querySelectorAll<HTMLElement>(selector)].find((e) =>
+    e.textContent?.replace(/\s+/g, ' ').includes(text)
+  );
+  if (!found) throw new Error(`No ${selector} with "${text}"`);
+  return found;
+}
+
+async function click(fixture: ComponentFixture<App>, target: HTMLElement): Promise<void> {
+  target.click();
+  fixture.detectChanges();
+  await fixture.whenStable();
+}
+
+function text(el: Element | null): string {
+  return el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+}
+
+describe('App (customer screen)', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => history.replaceState(null, '', '/'));
+
+  it('asks for the table when the link has none', async () => {
+    const { el } = await render();
+    expect(el.querySelector('[data-testid="table-picker"]')).not.toBeNull();
+    expect(el.querySelectorAll('.table-btn')).toHaveLength(8);
+  });
+
+  it('takes the table from the QR link (?table=t3)', async () => {
+    const { el } = await render('?table=t3');
+    expect(text(el.querySelector('[data-testid="table-name"]'))).toBe('Table 3');
+    expect(el.querySelectorAll('[data-testid="stall"]')).toHaveLength(3);
+  });
+
+  it('ignores an unknown table in the link and asks instead', async () => {
+    const { el } = await render('?table=t42');
+    expect(el.querySelector('[data-testid="table-picker"]')).not.toBeNull();
+  });
+
+  it('orders from two stalls and shows one ticket per stall', async () => {
+    const { fixture, el } = await render('?table=t2');
+
+    // Kopi: required choices start on their first option; pick iced (+RM 0.30).
+    await click(fixture, el.querySelector<HTMLElement>('[aria-label="Add Kopi"]')!);
+    expect(el.querySelector('[data-testid="item-sheet"]')).not.toBeNull();
+    expect(document.activeElement?.id).toBe('item-title');
+    await click(fixture, byText(el, '.option', 'Iced (ais)').querySelector('input')!);
+    expect(text(el.querySelector('[data-testid="add-to-order"]'))).toContain('RM 2.10');
+    await click(fixture, el.querySelector<HTMLElement>('[aria-label="One more"]')!);
+    expect(text(el.querySelector('[data-testid="add-to-order"]'))).toContain('RM 4.20');
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="add-to-order"]')!);
+
+    // Back on the menu with the cart bar.
+    expect(text(el.querySelector('[data-testid="cartbar"]'))).toContain('2 items');
+    await click(fixture, el.querySelector<HTMLElement>('[aria-label="Add Nasi lemak"]')!);
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="add-to-order"]')!);
+    expect(text(el.querySelector('[data-testid="cartbar"]'))).toContain('RM 8.70');
+
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="cartbar"]')!);
+    expect(el.querySelectorAll('[data-testid="cart-line"]')).toHaveLength(2);
+    expect(text(el.querySelector('[data-testid="cart-total"]'))).toBe('RM 8.70');
+
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="place-order"]')!);
+    expect(text(el.querySelector('[data-testid="notice"]'))).toContain('Order sent');
+    const tickets = [...el.querySelectorAll('[data-testid="ticket"]')].map(text);
+    expect(tickets).toHaveLength(2);
+    expect(tickets[0]).toContain('Drinks counter');
+    expect(tickets[0]).toContain('Sent to stall');
+    expect(tickets[0]).toContain('2 × Kopi (Iced (ais), Condensed milk, Normal)');
+    expect(tickets[0]).toContain('Pay this stall RM 4.20');
+    expect(tickets[1]).toContain('Nasi Lemak Contoh');
+    expect(tickets[1]).toContain('Pay this stall RM 4.50');
+    expect(text(el.querySelector('[data-testid="tab-cart"]'))).toContain('(0)');
+    expect(text(el.querySelector('[data-testid="tab-orders"]'))).toContain('(1)');
+  });
+
+  it('a required choice left empty is refused with the reason', async () => {
+    const { fixture, el } = await render('?table=t1');
+    await click(fixture, el.querySelector<HTMLElement>('[aria-label="Add Teh tarik"]')!);
+    // Uncheck is not possible on radios, so clear the picks directly to simulate an empty group.
+    const sheet = fixture.debugElement.query((d) => d.name === 'app-item-sheet');
+    sheet.componentInstance.picked.set({});
+    fixture.detectChanges();
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="add-to-order"]')!);
+    expect(text(el.querySelector('[data-testid="item-error"]'))).toContain('choose Hot or iced');
+    expect(el.querySelector('[data-testid="item-sheet"]')).not.toBeNull();
+  });
+
+  it('sold-out items have no Add button', async () => {
+    const { fixture, el } = await render('?table=t1');
+    const store = fixture.componentInstance.store;
+    store.shop.update((s) => ({
+      ...s,
+      items: s.items.map((i) => (i.id === 'milo' ? { ...i, soldOut: true } : i))
+    }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const milo = el.querySelector('[data-testid="item-milo"]');
+    expect(text(milo)).toContain('Sold out');
+    expect(milo?.querySelector('button')).toBeNull();
+  });
+
+  it('change table empties the cart and goes back to the picker', async () => {
+    const { fixture, el } = await render('?table=t1');
+    await click(fixture, el.querySelector<HTMLElement>('[aria-label="Add Nasi lemak"]')!);
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="add-to-order"]')!);
+    await click(fixture, byText(el, 'button', 'Change table'));
+    expect(el.querySelector('[data-testid="table-picker"]')).not.toBeNull();
+    expect(fixture.componentInstance.store.cart()).toEqual([]);
+  });
+});
