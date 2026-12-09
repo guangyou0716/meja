@@ -1,0 +1,84 @@
+import type { Book, CartLine } from '@meja/domain';
+
+/** What the customer's phone keeps between visits (this increment: local only, no server). */
+export interface Saved {
+  readonly tableId: string | null;
+  readonly cart: readonly CartLine[];
+  /** Client key of the cart being placed (kept so a retry of the same cart is not a second order). */
+  readonly cartKey: string | null;
+  readonly book: Book;
+}
+
+export const STORAGE_KEY = 'meja.state';
+export const SCHEMA_VERSION = 1;
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function isCartLine(v: unknown): v is CartLine {
+  if (!isRecord(v) || typeof v['itemId'] !== 'string' || typeof v['qty'] !== 'number') return false;
+  const choices = v['choices'];
+  if (choices !== undefined) {
+    if (!isRecord(choices)) return false;
+    for (const ids of Object.values(choices)) {
+      if (!Array.isArray(ids) || !ids.every((x) => typeof x === 'string')) return false;
+    }
+  }
+  return v['note'] === undefined || typeof v['note'] === 'string';
+}
+
+/**
+ * Reads the saved state. Anything unreadable (not JSON, another format, wrong shape) gives null;
+ * the raw text is then copied to `<key>.unreadable` so it is not lost, and the app starts fresh.
+ * Orders and tickets are only checked for shape here; they were made by this app's own rules.
+ */
+export function load(storage: Storage): Saved | null {
+  let raw: string | null;
+  try {
+    raw = storage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+  if (raw === null) return null;
+  const parsed = parse(raw);
+  if (!parsed) {
+    try {
+      storage.setItem(`${STORAGE_KEY}.unreadable`, raw);
+    } catch {
+      // Nothing more to do: the app still works without saving.
+    }
+  }
+  return parsed;
+}
+
+export function parse(raw: string): Saved | null {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isRecord(doc) || doc['schemaVersion'] !== SCHEMA_VERSION || !isRecord(doc['data']))
+    return null;
+  const d = doc['data'];
+  const tableId = d['tableId'];
+  const cartKey = d['cartKey'];
+  const cart = d['cart'];
+  const book = d['book'];
+  if (tableId !== null && typeof tableId !== 'string') return null;
+  if (cartKey !== null && typeof cartKey !== 'string') return null;
+  if (!Array.isArray(cart) || !cart.every(isCartLine)) return null;
+  if (!isRecord(book) || !Array.isArray(book['orders']) || !Array.isArray(book['tickets']))
+    return null;
+  return { tableId, cartKey, cart, book: book as unknown as Book };
+}
+
+export function save(storage: Storage, state: Saved): boolean {
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: SCHEMA_VERSION, data: state }));
+    return true;
+  } catch {
+    return false;
+  }
+}
