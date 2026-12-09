@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.angular/
+.wrangler/
+*.local
+.env
+.env.*
+!.env.example
+test-results/
+playwright-report/
+.DS_Store
