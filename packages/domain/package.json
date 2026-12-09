@@ -1,0 +1,16 @@
+{
+  "name": "@meja/domain",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "meja domain rules in plain TypeScript: menu and choices, pricing in sen, placing orders, per-stall tickets.",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json"
+  }
+}
