@@ -10,6 +10,9 @@ placed order stays "Sent to stall", and everything is kept on the phone (no serv
 Synthetic demo data only (a made-up kopitiam with made-up prices). **No payments**: the app shows amounts, it never
 charges or collects money.
 
+**Live demo:** https://meja-demo.guangyou.workers.dev/?table=t3 (browser-only: no server, no sign-in; your orders stay in
+your browser's localStorage).
+
 ## Why
 
 QR table ordering is everywhere in Malaysian F&B, and open-source QR ordering for a single kitchen is common. But a
@@ -74,6 +77,17 @@ connection must not order everything twice.
 npm ci
 npm run format:check && npm run lint && npm run typecheck && npm test && npm run build
 npm start --workspace @meja/web   # http://localhost:4200/?table=t3
+```
+
+## Demo deploy
+
+`apps/web/wrangler.demo.jsonc` (Worker `meja-demo`) serves the built files with Cloudflare Workers static assets: no
+Worker code, no server, no database. `apps/web/public/_headers` sets the CSP (`script-src 'self'`, no inline script;
+`style-src` also allows inline styles because Angular adds component styles at run time), `nosniff`, `no-referrer`,
+a Permissions-Policy and `X-Frame-Options: DENY`. Deploy (needs Cloudflare credentials in the environment):
+
+```sh
+cd apps/web && npm run build && npx wrangler deploy -c wrangler.demo.jsonc
 ```
 
 ## Out of scope

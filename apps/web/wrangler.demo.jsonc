@@ -1,0 +1,13 @@
+// Browser-only demo: the static files from `npm run build` (dist/web/browser), served by Cloudflare Workers
+// static assets. No Worker code, no server, no database: orders stay in the visitor's browser (localStorage),
+// synthetic data only.
+// Deploy (needs Cloudflare credentials in the environment):
+//   npm run build && npx wrangler deploy -c wrangler.demo.jsonc   (from apps/web)
+{
+  "name": "meja-demo",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./dist/web/browser"
+  }
+}
