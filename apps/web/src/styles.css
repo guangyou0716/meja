@@ -51,7 +51,8 @@ body {
   line-height: 1;
 }
 .btn--small {
-  min-height: 36px;
+  /* Smaller text and padding only: every control keeps the 44 px tap height. */
+  min-height: 44px;
   padding: 0.2rem 0.6rem;
   font-size: 0.9rem;
 }
