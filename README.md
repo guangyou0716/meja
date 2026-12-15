@@ -5,8 +5,11 @@ phone, and the order is split so that **each stall gets only its own part** — 
 nasi lemak stall makes the nasi lemak — and each stall sees what each table owes it. ("Meja" is Malay for "table".)
 
 Status: increment 2 — the domain rules in plain TypeScript, and the **Angular customer screen** (pick or scan the table,
-browse the menu by stall, choose options, place, follow each stall's part). The stall screen comes next; until then a
-placed order stays "Sent to stall", and everything is kept on the phone (no server yet).
+browse the menu by stall, choose options, place, follow each stall's part). The **stall screen** (`?stall=drinks`,
+`?stall=nasi-lemak`, `?stall=ckt`) shows a stall's queue, moves a ticket one step per tap (new, being made, ready,
+served), cancels a new ticket with a reason the table sees, and lists what each table owes. There is no server yet:
+the customer and stall screens are tabs of one browser and share its saved data (a change in one tab shows in the other
+without a reload).
 Synthetic demo data only (a made-up kopitiam with made-up prices). **No payments**: the app shows amounts, it never
 charges or collects money.
 

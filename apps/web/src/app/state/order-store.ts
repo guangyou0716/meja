@@ -1,4 +1,4 @@
-import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
 import {
   demoShop,
   emptyBook,
@@ -13,7 +13,7 @@ import {
   type Shop
 } from '@meja/domain';
 import { CLOCK, NEW_ID } from './clock';
-import { load, save } from './storage';
+import { load, save, watchOtherTabs } from './storage';
 
 /** One cart line with its price now (or why it cannot be ordered any more). */
 export interface PricedCartLine {
@@ -80,6 +80,10 @@ export class OrderStore {
       };
       if (this.storage) save(this.storage, state);
     });
+    // A stall screen in another tab moves tickets forward: show the new status without a reload.
+    // Only the book is taken over; this phone's own table and cart stay as they are.
+    const stop = watchOtherTabs((saved) => this.book.set(saved.book));
+    inject(DestroyRef).onDestroy(stop);
   }
 
   private changeCart(next: (c: readonly CartLine[]) => readonly CartLine[]): void {
