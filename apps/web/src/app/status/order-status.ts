@@ -19,7 +19,7 @@ const LABEL: Record<TicketStatus, UiKey> = {
   template: `
     <section aria-labelledby="orders-title" class="orders" data-testid="orders">
       <h2 id="orders-title" tabindex="-1">
-        {{ i18n.t('orders.title', { table: store.table()?.label ?? '' }) }}
+        {{ i18n.t('orders.title', { table: i18n.tableLabel(store.table()) }) }}
       </h2>
       @for (order of store.myOrders(); track order.id) {
         <article class="order" data-testid="order">
@@ -28,7 +28,9 @@ const LABEL: Record<TicketStatus, UiKey> = {
             @for (t of store.ticketsOf(order.id); track t.id) {
               <li class="ticket" data-testid="ticket">
                 <div class="ticket__head">
-                  <span class="ticket__stall">{{ t.stallName }}</span>
+                  <span class="ticket__stall">{{
+                    i18n.name({ name: t.stallName, names: t.stallNames })
+                  }}</span>
                   <span class="badge" [attr.data-status]="t.status" data-testid="ticket-status">
                     {{ label(t.status) }}
                   </span>
@@ -149,8 +151,8 @@ export class OrderStatus {
   linesOf(lines: readonly OrderLine[]): string {
     return lines
       .map((l) => {
-        const opts = l.options.map((o) => o.optionName).join(', ');
-        return `${l.qty} × ${l.name}${opts ? ` (${opts})` : ''}`;
+        const opts = this.i18n.optionList(l.options);
+        return `${l.qty} × ${this.i18n.name(l)}${opts ? ` (${opts})` : ''}`;
       })
       .join('; ');
   }

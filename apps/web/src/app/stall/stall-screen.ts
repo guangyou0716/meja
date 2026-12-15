@@ -32,7 +32,7 @@ const ACTION: Partial<Record<TicketStatus, UiKey>> = {
   template: `
     <section aria-labelledby="queue-title" data-testid="stall-queue">
       <h1 id="queue-title" tabindex="-1">
-        {{ i18n.t('stall.queue', { stall: store.stall()?.name ?? '' }) }}
+        {{ i18n.t('stall.queue', { stall: stallName() }) }}
       </h1>
       @if (message(); as e) {
         <p class="error" role="alert" data-testid="stall-error">{{ i18n.error(e) }}</p>
@@ -41,7 +41,7 @@ const ACTION: Partial<Record<TicketStatus, UiKey>> = {
         @for (t of store.queue(); track t.id) {
           <li class="card" data-testid="stall-ticket" [attr.data-status]="t.status">
             <div class="card__head">
-              <h2 class="card__title">{{ store.tableLabel(t.tableId) }}</h2>
+              <h2 class="card__title">{{ table(t.tableId) }}</h2>
               <span class="badge" [attr.data-status]="t.status" data-testid="stall-ticket-status">
                 {{ label(t.status) }}
               </span>
@@ -50,7 +50,7 @@ const ACTION: Partial<Record<TicketStatus, UiKey>> = {
             <ul class="lines">
               @for (l of t.lines; track l.lineId) {
                 <li>
-                  <strong>{{ l.qty }} × {{ l.name }}</strong>
+                  <strong>{{ l.qty }} × {{ i18n.name(l) }}</strong>
                   @if (options(l)) {
                     <span> ({{ options(l) }})</span>
                   }
@@ -128,7 +128,7 @@ const ACTION: Partial<Record<TicketStatus, UiKey>> = {
         <tbody>
           @for (r of store.due(); track r.tableId) {
             <tr data-testid="due-row">
-              <th scope="row">{{ store.tableLabel(r.tableId) }}</th>
+              <th scope="row">{{ table(r.tableId) }}</th>
               <td class="num" data-testid="due-amount">{{ rm(r.due) }}</td>
               <td class="num">{{ rm(r.pending) }}</td>
             </tr>
@@ -154,7 +154,7 @@ const ACTION: Partial<Record<TicketStatus, UiKey>> = {
               [attr.aria-pressed]="i.soldOut"
               (click)="store.setSoldOut(i.id, !i.soldOut)"
             >
-              {{ i18n.t(i.soldOut ? 'soldOut.on' : 'soldOut.off', { name: i.name }) }}
+              {{ i18n.t(i.soldOut ? 'soldOut.on' : 'soldOut.off', { name: i18n.name(i) }) }}
             </button>
           </li>
         }
@@ -167,7 +167,7 @@ const ACTION: Partial<Record<TicketStatus, UiKey>> = {
         <ul class="done">
           @for (t of store.finished(); track t.id) {
             <li>
-              {{ store.tableLabel(t.tableId) }} · {{ rm(t.total) }} ·
+              {{ table(t.tableId) }} · {{ rm(t.total) }} ·
               <span class="badge" [attr.data-status]="t.status">{{ label(t.status) }}</span>
               @if (t.cancelReason) {
                 <span class="muted"> ({{ t.cancelReason }})</span>
@@ -329,6 +329,19 @@ export class StallScreen {
   readonly cancelling = signal<string | null>(null);
   readonly reason = signal('');
 
+  stallName(): string {
+    const stall = this.store.stall();
+    return stall ? this.i18n.name(stall) : '';
+  }
+
+  /** A table's label in the chosen language (the id if the table is gone from the shop). */
+  table(tableId: string): string {
+    return this.i18n.tableLabel(
+      this.store.shop().tables.find((t) => t.id === tableId),
+      tableId
+    );
+  }
+
   rm(sen: number): string {
     return formatRM(sen);
   }
@@ -349,7 +362,7 @@ export class StallScreen {
   }
 
   options(l: OrderLine): string {
-    return l.options.map((o) => o.optionName).join(', ');
+    return this.i18n.optionList(l.options);
   }
 
   advance(t: Ticket): void {

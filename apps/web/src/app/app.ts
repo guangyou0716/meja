@@ -35,7 +35,7 @@ export type View =
       </div>
       @if (store.table(); as table) {
         <div class="top__table">
-          <span data-testid="table-name">{{ table.label }}</span>
+          <span data-testid="table-name">{{ i18n.tableLabel(table) }}</span>
           <button type="button" class="btn btn--quiet btn--small" (click)="changeTable()">
             {{ i18n.t('top.changeTable') }}
           </button>
@@ -53,7 +53,7 @@ export type View =
             @for (t of store.shop().tables; track t.id) {
               <li>
                 <button type="button" class="btn table-btn" (click)="pickTable(t.id)">
-                  {{ t.label }}
+                  {{ i18n.tableLabel(t) }}
                 </button>
               </li>
             }
@@ -61,7 +61,7 @@ export type View =
         </section>
       } @else {
         <h1 class="visually-hidden">
-          {{ i18n.t('order.heading', { table: store.table()?.label ?? '' }) }}
+          {{ i18n.t('order.heading', { table: i18n.tableLabel(store.table()) }) }}
         </h1>
         <nav class="tabs" [attr.aria-label]="i18n.t('tabs.label')">
           <button
@@ -132,7 +132,7 @@ export type View =
       <nav [attr.aria-label]="i18n.t('foot.stallNav')" class="foot__stalls">
         {{ i18n.t('foot.stallStaff') }}
         @for (s of store.shop().stalls; track s.id) {
-          <a [href]="'?stall=' + s.id">{{ s.name }}</a>
+          <a [href]="'?stall=' + s.id">{{ i18n.name(s) }}</a>
         }
       </nav>
     </footer>

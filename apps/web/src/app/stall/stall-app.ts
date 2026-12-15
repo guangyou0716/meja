@@ -29,7 +29,7 @@ export function stallIdFromSearch(search: string): string | null {
         >
       </div>
       <div class="top__stall">
-        <span data-testid="stall-name">{{ store.stall()?.name }}</span>
+        <span data-testid="stall-name">{{ stallName() }}</span>
         <a class="back" href="./">{{ i18n.t('stall.back') }}</a>
       </div>
       <app-lang-switch />
@@ -110,6 +110,11 @@ export function stallIdFromSearch(search: string): string | null {
 export class StallApp {
   readonly store = inject(StallStore);
   readonly i18n = inject(I18n);
+
+  stallName(): string {
+    const stall = this.store.stall();
+    return stall ? this.i18n.name(stall) : '';
+  }
 
   constructor() {
     this.store.chooseStall(stallIdFromSearch(globalThis.location?.search ?? '') ?? '');

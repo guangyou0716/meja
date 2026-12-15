@@ -1,6 +1,6 @@
 import { err, ok, type Result } from './errors';
 import type { Sen } from './money';
-import type { Shop } from './shop';
+import type { OtherNames, Shop } from './shop';
 import { splitOrder, type Ticket } from './ticket';
 import { isInstant } from './time';
 
@@ -21,8 +21,10 @@ export interface CartLine {
 export interface PickedOption {
   readonly groupId: string;
   readonly groupName: string;
+  readonly groupNames?: OtherNames;
   readonly optionId: string;
   readonly optionName: string;
+  readonly optionNames?: OtherNames;
   readonly priceDelta: Sen;
 }
 
@@ -35,6 +37,8 @@ export interface OrderLine {
   readonly itemId: string;
   readonly stallId: string;
   readonly name: string;
+  /** The item's other-language names, copied like the name (absent if the shop gave none). */
+  readonly names?: OtherNames;
   readonly unitPrice: Sen;
   /** In the item's choice-group order, then the group's option order. */
   readonly options: readonly PickedOption[];
@@ -150,8 +154,10 @@ export function priceLine(shop: Shop, line: CartLine, lineId: string): Result<Or
         options.push({
           groupId: g.id,
           groupName: g.name,
+          ...(g.names ? { groupNames: g.names } : {}),
           optionId: o.id,
           optionName: o.name,
+          ...(o.names ? { optionNames: o.names } : {}),
           priceDelta: o.priceDelta
         });
     }
@@ -164,6 +170,7 @@ export function priceLine(shop: Shop, line: CartLine, lineId: string): Result<Or
     itemId: item.id,
     stallId: item.stallId,
     name: item.name,
+    ...(item.names ? { names: item.names } : {}),
     unitPrice: item.price,
     options,
     qty: line.qty,

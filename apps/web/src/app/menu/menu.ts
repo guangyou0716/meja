@@ -14,14 +14,14 @@ import { OrderStore } from '../state/order-store';
         [attr.aria-labelledby]="'stall-' + section.stall.id"
         data-testid="stall"
       >
-        <h2 [id]="'stall-' + section.stall.id">{{ section.stall.name }}</h2>
+        <h2 [id]="'stall-' + section.stall.id">{{ i18n.name(section.stall) }}</h2>
         @if (!section.stall.open) {
           <p class="muted" data-testid="stall-closed">{{ i18n.t('menu.closed') }}</p>
         }
         <ul class="items">
           @for (item of section.items; track item.id) {
             <li class="item" [attr.data-testid]="'item-' + item.id">
-              <span class="item__name">{{ item.name }}</span>
+              <span class="item__name">{{ i18n.name(item) }}</span>
               <span class="item__price">{{ price(item) }}</span>
               @if (item.soldOut) {
                 <span class="tag" data-testid="sold-out">{{ i18n.t('menu.soldOut') }}</span>
@@ -29,7 +29,7 @@ import { OrderStore } from '../state/order-store';
                 <button
                   type="button"
                   class="btn"
-                  [attr.aria-label]="i18n.t('menu.addLabel', { name: item.name })"
+                  [attr.aria-label]="i18n.t('menu.addLabel', { name: i18n.name(item) })"
                   (click)="pick.emit(item.id)"
                 >
                   {{ i18n.t('menu.add') }}

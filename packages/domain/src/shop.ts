@@ -1,10 +1,30 @@
 import { err, ok, type Result } from './errors';
 import { isSen, isSenDelta, type Sen } from './money';
 
+/** Languages a shop can add names in, besides the main `name` (English in the demo shop). */
+export const NAME_LANGS = ['ms', 'zh'] as const;
+export type NameLang = (typeof NAME_LANGS)[number];
+
+/**
+ * A name in other languages, written by the shop. A language left out falls back to the main
+ * name (many kopitiam names are the same in every language: Kopi, Teh tarik, Nasi Lemak Contoh).
+ */
+export type OtherNames = Readonly<Partial<Record<NameLang, string>>>;
+
+/** The name to show in `lang` ('en', 'ms', 'zh'...): the shop's translation, else the main name. */
+export function localName(
+  thing: { readonly name: string; readonly names?: OtherNames | undefined },
+  lang: string
+): string {
+  if (!(NAME_LANGS as readonly string[]).includes(lang)) return thing.name;
+  return thing.names?.[lang as NameLang] ?? thing.name;
+}
+
 /** One stall in a kopitiam / food court: the drinks counter run by the shop, or a food stall tenant. */
 export interface Stall {
   readonly id: string;
   readonly name: string;
+  readonly names?: OtherNames;
   /** A closed stall takes no orders (its items show as unavailable). */
   readonly open: boolean;
 }
@@ -12,6 +32,7 @@ export interface Stall {
 export interface ChoiceOption {
   readonly id: string;
   readonly name: string;
+  readonly names?: OtherNames;
   /** Added to the item price for this option, in sen (may be 0 or negative). */
   readonly priceDelta: Sen;
 }
@@ -23,6 +44,7 @@ export interface ChoiceOption {
 export interface ChoiceGroup {
   readonly id: string;
   readonly name: string;
+  readonly names?: OtherNames;
   /** Fewest options to pick (0 = optional). */
   readonly min: number;
   /** Most options to pick (>= 1 and >= min). */
@@ -34,6 +56,7 @@ export interface MenuItem {
   readonly id: string;
   readonly stallId: string;
   readonly name: string;
+  readonly names?: OtherNames;
   /** Base price in sen. */
   readonly price: Sen;
   readonly choiceGroups: readonly ChoiceGroup[];
@@ -44,6 +67,8 @@ export interface MenuItem {
 export interface Table {
   readonly id: string;
   readonly label: string;
+  /** The label in other languages ("Meja 3", "3 号桌"). */
+  readonly names?: OtherNames;
 }
 
 /** Everything a shop sets up: stalls, their menu items, and the tables customers order from. */
@@ -57,6 +82,15 @@ const MAX_NAME = 60;
 
 function nameOk(name: string): boolean {
   return name.trim() !== '' && name.length <= MAX_NAME;
+}
+
+/** Other-language names: only known languages, each a valid name (1..60 characters). */
+function namesOk(names: OtherNames | undefined): boolean {
+  if (names === undefined) return true;
+  return Object.entries(names).every(
+    ([lang, name]) =>
+      (NAME_LANGS as readonly string[]).includes(lang) && typeof name === 'string' && nameOk(name)
+  );
 }
 
 /**
@@ -91,7 +125,7 @@ export function validateShop(shop: Shop): Result<Shop> {
     );
   if (badIds) return badIds;
   for (const s of shop.stalls) {
-    if (!nameOk(s.name))
+    if (!nameOk(s.name) || !namesOk(s.names))
       return err(
         'invalid_shop',
         `Stall "${s.id}" needs a name (1-60 characters).`,
@@ -100,7 +134,7 @@ export function validateShop(shop: Shop): Result<Shop> {
       );
   }
   for (const t of shop.tables) {
-    if (!nameOk(t.label))
+    if (!nameOk(t.label) || !namesOk(t.names))
       return err(
         'invalid_shop',
         `Table "${t.id}" needs a label (1-60 characters).`,
@@ -110,7 +144,7 @@ export function validateShop(shop: Shop): Result<Shop> {
   }
   const stallIds = new Set(shop.stalls.map((s) => s.id));
   for (const item of shop.items) {
-    if (!nameOk(item.name))
+    if (!nameOk(item.name) || !namesOk(item.names))
       return err(
         'invalid_shop',
         `Item "${item.id}" needs a name (1-60 characters).`,
@@ -150,7 +184,8 @@ export function validateShop(shop: Shop): Result<Shop> {
         g.min <= g.max &&
         g.options.length >= g.max &&
         nameOk(g.name) &&
-        g.options.every((o) => nameOk(o.name) && isSenDelta(o.priceDelta));
+        namesOk(g.names) &&
+        g.options.every((o) => nameOk(o.name) && namesOk(o.names) && isSenDelta(o.priceDelta));
       if (!shapeOk)
         return err(
           'invalid_shop',
