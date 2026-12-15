@@ -161,4 +161,42 @@ describe('StallStore', () => {
       at: '2026-03-02T04:45:00.000Z'
     });
   });
+
+  it('marks its own item sold out, saves it, and the customer shop shows it', () => {
+    TestBed.configureTestingModule({ providers: testProviders() });
+    const s = TestBed.inject(StallStore);
+    s.chooseStall('drinks');
+    expect(s.items().map((i) => i.id)).toContain('kopi');
+    expect(s.setSoldOut('kopi', true)).toBe(true);
+    expect(s.items().find((i) => i.id === 'kopi')?.soldOut).toBe(true);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: testProviders() });
+    const customer = TestBed.inject(OrderStore);
+    expect(customer.shop().items.find((i) => i.id === 'kopi')?.soldOut).toBe(true);
+    customer.chooseTable('t1');
+    const r = customer.addToCart(kopi);
+    expect(r.ok).toBe(false);
+  });
+
+  it('can sell the item again, and refuses an item of another stall or an unknown item', () => {
+    TestBed.configureTestingModule({ providers: testProviders() });
+    const s = TestBed.inject(StallStore);
+    s.chooseStall('drinks');
+    s.setSoldOut('kopi', true);
+    s.setSoldOut('kopi', false);
+    expect(s.items().find((i) => i.id === 'kopi')?.soldOut).toBe(false);
+    expect(s.setSoldOut('nasi-lemak-biasa', true)).toBe(false);
+    expect(s.setSoldOut('nope', true)).toBe(false);
+  });
+
+  it("keeps the customer table, cart and the other tab's sold-out items when it saves", () => {
+    TestBed.configureTestingModule({ providers: testProviders() });
+    customerOrders();
+    const s = stallApp('drinks');
+    s.setSoldOut('kopi', true);
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').data;
+    expect(saved.tableId).toBe('t2');
+    expect(saved.soldOut).toEqual(['kopi']);
+    expect(saved.book.tickets.length).toBe(2);
+  });
 });
