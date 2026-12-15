@@ -42,7 +42,25 @@ connection must not order everything twice.
   what to pay that stall.
 - Saved in `localStorage` (format version 1; unreadable data is copied aside to `meja.state.unreadable`, never thrown
   away). Focus moves to the new screen's heading on every screen change; checked with axe and layout probes at 320,
-  360, 390, 600, 768 and 1280 px (no sideways scroll). English only for now; Malay and Chinese are next.
+  360, 390, 600, 768 and 1280 px (no sideways scroll).
+
+## Stall screen and languages
+
+| Stall queue (`?stall=drinks`)        | Menu in Bahasa Melayu                    | Stall screen in 中文                   |
+| ------------------------------------ | ---------------------------------------- | -------------------------------------- |
+| ![Stall queue](docs/stall-queue.png) | ![Menu in BM](docs/customer-menu-ms.png) | ![Stall in Chinese](docs/stall-zh.png) |
+
+- **EN · BM · 中文** switch in the header of both screens (`aria-pressed`, each button has its own `lang`). The choice is
+  saved in `localStorage` (`meja.locale`); a first visit follows the browser language. `<html lang>` (`en`, `ms`,
+  `zh-Hans`) and the page title follow the switch.
+- Typed catalogs in `apps/web/src/app/i18n/catalog.ts`: English is the source and Malay/Chinese are
+  `Record<UiKey, string>`, so a missing translation does not compile. The domain gives every refusal a stable key and
+  parameters; Malay and Chinese have one message per domain key (again checked by the compiler), English shows the
+  domain's own message. On-screen messages are kept as keys / domain errors, not strings, so a message already shown
+  changes language with the switch.
+- Unit tests check same placeholders in every language, no English left in Malay/Chinese, and that every real domain
+  refusal reads fully in both. Menu content (stall, item, option and table names) is the shop's own data and stays as
+  the shop wrote it.
 
 ## Rules (`packages/domain`)
 
@@ -74,10 +92,10 @@ connection must not order everything twice.
 - Browser tests: Playwright (Chromium at 390 px and 1280 px) against the production build, served by
   `apps/web/e2e/serve.mjs` with the same headers as the demo (`public/_headers`, CSP included). Every test fails on a
   console error or a CSP violation; axe-core checks WCAG 2.2 AA on the customer and stall screens. On small phones
-  (320/360 px) `e2e/narrow.e2e.ts` walks every customer screen and every stall screen state (empty, ticket, ready,
+  (320/360 px, in English, Malay and Chinese) `e2e/narrow.e2e.ts` walks every customer screen and every stall screen state (empty, ticket, ready,
   owed + done, cancel form with error, sold out) and fails on sideways scroll, anything past the screen edge, clipped
   text, or a control under 44 px (a radio or checkbox counts its label).
-- Next: Malay and Chinese on both screens, then a NestJS API with PostgreSQL.
+- Next: menu names per language in the shop data, then a NestJS API with PostgreSQL.
 
 ## Run
 

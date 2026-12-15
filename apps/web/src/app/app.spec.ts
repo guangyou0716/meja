@@ -181,4 +181,51 @@ describe('App (customer screen)', () => {
     expect(el.querySelector('[data-testid="table-picker"]')).not.toBeNull();
     expect(el.querySelectorAll('.foot__stalls a')).toHaveLength(3);
   });
+  it('EN · BM · 中文: the switch changes every screen text and is remembered', async () => {
+    const { fixture, el } = await render('?table=t2');
+    const bm = el.querySelector<HTMLElement>('[data-testid="lang-ms"]')!;
+    expect(bm.getAttribute('aria-pressed')).toBe('false');
+    expect(bm.getAttribute('lang')).toBe('ms');
+    await click(fixture, bm);
+    expect(bm.getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem('meja.locale')).toBe('ms');
+    expect(text(el.querySelector('[data-testid="tab-cart"]'))).toBe('Pesanan anda (0)');
+    await click(fixture, el.querySelector<HTMLElement>('[aria-label="Tambah Nasi lemak"]')!);
+    expect(text(el.querySelector('[data-testid="add-to-order"]'))).toBe(
+      'Tambah ke pesanan · RM 4.50'
+    );
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="add-to-order"]')!);
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="cartbar"]')!);
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="place-order"]')!);
+    expect(text(el.querySelector('[data-testid="notice"]'))).toContain('Pesanan dihantar');
+    expect(text(el.querySelector('[data-testid="ticket-status"]'))).toBe('Dihantar ke gerai');
+
+    // The notice is kept as a key, so it follows a later switch.
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="lang-zh"]')!);
+    expect(text(el.querySelector('[data-testid="notice"]'))).toContain('订单已发送');
+    expect(text(el.querySelector('[data-testid="ticket"]'))).toContain('付给此档口 RM 4.50');
+    expect(document.documentElement.lang).toBe('zh-Hans');
+  });
+
+  it('a stall refusal shown in English is re-read in Chinese after a switch', async () => {
+    const first = await render('?table=t2');
+    first.fixture.componentInstance.store.addToCart({ itemId: 'nasi-lemak-biasa', qty: 1 });
+    first.fixture.componentInstance.store.place();
+    TestBed.tick();
+    first.fixture.destroy();
+    TestBed.resetTestingModule();
+
+    const { fixture, el } = await renderStall('?stall=nasi-lemak');
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="cancel-open"]')!);
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="cancel-confirm"]')!);
+    expect(text(el.querySelector('[data-testid="stall-error"]'))).toBe(
+      'Give a reason (1-80 characters).'
+    );
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="lang-zh"]')!);
+    expect(text(el.querySelector('[data-testid="stall-error"]'))).toBe(
+      '请填写原因（1-80 个字符）。'
+    );
+    expect(text(el.querySelector('[data-testid="stall-ticket-status"]'))).toBe('新单');
+    expect(text(el.querySelector('[data-testid="cancel-confirm"]'))).toBe('取消这张单');
+  });
 });

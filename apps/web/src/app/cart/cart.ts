@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
-import { formatRM, MAX_QTY, type OrderLine } from '@meja/domain';
+import { formatRM, MAX_QTY, type DomainError, type OrderLine } from '@meja/domain';
+import type { UiKey } from '../i18n/catalog';
+import { I18n } from '../i18n/i18n';
 import { OrderStore } from '../state/order-store';
 
 /** The cart: lines with choices and price, change quantity, then place the order for the table. */
@@ -8,10 +10,12 @@ import { OrderStore } from '../state/order-store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section aria-labelledby="cart-title" class="cart" data-testid="cart">
-      <h2 id="cart-title" tabindex="-1">Your order · {{ store.table()?.label }}</h2>
+      <h2 id="cart-title" tabindex="-1">
+        {{ i18n.t('cart.title', { table: store.table()?.label ?? '' }) }}
+      </h2>
       @if (store.pricedCart().length === 0) {
-        <p class="muted" data-testid="cart-empty">Nothing in your order yet.</p>
-        <button type="button" class="btn" (click)="back.emit()">Back to menu</button>
+        <p class="muted" data-testid="cart-empty">{{ i18n.t('cart.empty') }}</p>
+        <button type="button" class="btn" (click)="back.emit()">{{ i18n.t('item.back') }}</button>
       } @else {
         <ul class="lines">
           @for (p of store.pricedCart(); track p.index) {
@@ -25,23 +29,25 @@ import { OrderStore } from '../state/order-store';
                   <p class="line__opts">{{ options(p.priced.value) }}</p>
                 }
                 @if (p.priced.value.note) {
-                  <p class="line__opts">Note: {{ p.priced.value.note }}</p>
+                  <p class="line__opts">{{ i18n.t('cart.note', { note: p.priced.value.note }) }}</p>
                 }
               } @else {
                 <p class="error" role="alert" data-testid="line-error">
-                  {{ p.priced.error.message }}
+                  {{ i18n.error(p.priced.error) }}
                 </p>
               }
               <div
                 class="qty"
                 role="group"
-                [attr.aria-label]="'Quantity of ' + nameOf(p.line.itemId)"
+                [attr.aria-label]="i18n.t('cart.qtyOf', { name: nameOf(p.line.itemId) })"
               >
                 <button
                   type="button"
                   class="btn btn--icon"
                   [attr.aria-label]="
-                    p.line.qty === 1 ? 'Remove ' + nameOf(p.line.itemId) : 'One less'
+                    p.line.qty === 1
+                      ? i18n.t('cart.remove', { name: nameOf(p.line.itemId) })
+                      : i18n.t('item.less')
                   "
                   (click)="store.setQty(p.index, p.line.qty - 1)"
                 >
@@ -51,7 +57,7 @@ import { OrderStore } from '../state/order-store';
                 <button
                   type="button"
                   class="btn btn--icon"
-                  aria-label="One more"
+                  [attr.aria-label]="i18n.t('item.more')"
                   [disabled]="p.line.qty >= maxQty"
                   (click)="store.setQty(p.index, p.line.qty + 1)"
                 >
@@ -62,17 +68,19 @@ import { OrderStore } from '../state/order-store';
           }
         </ul>
         <p class="total">
-          <span>Total</span>
+          <span>{{ i18n.t('cart.total') }}</span>
           <strong data-testid="cart-total">{{ rm(store.cartTotal()) }}</strong>
         </p>
-        <p class="muted small">
-          Each stall gets its own part of the order. Pay each stall when your food comes.
-        </p>
-        @if (error()) {
-          <p class="error" role="alert" data-testid="place-error">{{ error() }}</p>
+        <p class="muted small">{{ i18n.t('cart.payEach') }}</p>
+        @if (error(); as e) {
+          <p class="error" role="alert" data-testid="place-error">
+            {{ errorText(e) }}
+          </p>
         }
         <div class="actions">
-          <button type="button" class="btn btn--quiet" (click)="back.emit()">Add more</button>
+          <button type="button" class="btn btn--quiet" (click)="back.emit()">
+            {{ i18n.t('cart.addMore') }}
+          </button>
           <button
             type="button"
             class="btn btn--primary"
@@ -80,7 +88,7 @@ import { OrderStore } from '../state/order-store';
             [disabled]="hasBadLine()"
             (click)="place()"
           >
-            Place order
+            {{ i18n.t('cart.place') }}
           </button>
         </div>
       }
@@ -173,9 +181,11 @@ import { OrderStore } from '../state/order-store';
 })
 export class Cart {
   readonly store = inject(OrderStore);
+  readonly i18n = inject(I18n);
   readonly back = output<void>();
   readonly placed = output<string>();
-  readonly error = signal('');
+  /** What went wrong placing the order: a domain error, or no table chosen. */
+  readonly error = signal<DomainError | Extract<UiKey, 'cart.noTable'> | null>(null);
   readonly maxQty = MAX_QTY;
 
   rm(sen: number): string {
@@ -190,17 +200,21 @@ export class Cart {
     return this.store.shop().items.find((i) => i.id === itemId)?.name ?? itemId;
   }
 
+  errorText(e: DomainError | 'cart.noTable'): string {
+    return e === 'cart.noTable' ? this.i18n.t(e) : this.i18n.error(e);
+  }
+
   hasBadLine(): boolean {
     return this.store.pricedCart().some((p) => !p.priced.ok);
   }
 
   place(): void {
-    this.error.set('');
+    this.error.set(null);
     const r = this.store.place();
     if (r.ok) {
       this.placed.emit(r.value.order.id);
       return;
     }
-    this.error.set(r.error === 'no_table' ? 'Choose your table first.' : r.error.message);
+    this.error.set(r.error === 'no_table' ? 'cart.noTable' : r.error);
   }
 }

@@ -9,6 +9,9 @@ import {
 } from '@angular/core';
 import { formatRM } from '@meja/domain';
 import { Cart } from './cart/cart';
+import type { UiKey } from './i18n/catalog';
+import { I18n } from './i18n/i18n';
+import { LangSwitch } from './i18n/lang-switch';
 import { ItemSheet } from './item/item-sheet';
 import { Menu } from './menu/menu';
 import { OrderStore } from './state/order-store';
@@ -21,31 +24,31 @@ export type View =
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Menu, ItemSheet, Cart, OrderStatus],
+  imports: [Menu, ItemSheet, Cart, OrderStatus, LangSwitch],
   template: `
     <header class="top">
       <div class="top__brand">
         <span class="logo" aria-hidden="true">meja</span>
-        <span class="top__shop">Kopitiam Contoh <span class="demo">demo</span></span>
+        <span class="top__shop"
+          >Kopitiam Contoh <span class="demo">{{ i18n.t('app.demo') }}</span></span
+        >
       </div>
       @if (store.table(); as table) {
         <div class="top__table">
           <span data-testid="table-name">{{ table.label }}</span>
           <button type="button" class="btn btn--quiet btn--small" (click)="changeTable()">
-            Change table
+            {{ i18n.t('top.changeTable') }}
           </button>
         </div>
       }
+      <app-lang-switch />
     </header>
 
     <main class="main" #main>
       @if (!store.table()) {
         <section aria-labelledby="pick-title" data-testid="table-picker">
-          <h1 id="pick-title" tabindex="-1">Which table are you at?</h1>
-          <p class="muted">
-            The number is on the QR sticker on your table. Scanning it opens this page with the
-            table already chosen.
-          </p>
+          <h1 id="pick-title" tabindex="-1">{{ i18n.t('pick.title') }}</h1>
+          <p class="muted">{{ i18n.t('pick.help') }}</p>
           <ul class="tables">
             @for (t of store.shop().tables; track t.id) {
               <li>
@@ -57,15 +60,17 @@ export type View =
           </ul>
         </section>
       } @else {
-        <h1 class="visually-hidden">Order at {{ store.table()?.label }}</h1>
-        <nav class="tabs" aria-label="Order screens">
+        <h1 class="visually-hidden">
+          {{ i18n.t('order.heading', { table: store.table()?.label ?? '' }) }}
+        </h1>
+        <nav class="tabs" [attr.aria-label]="i18n.t('tabs.label')">
           <button
             type="button"
             class="tab"
             [attr.aria-current]="view().kind === 'menu' || view().kind === 'item' ? 'page' : null"
             (click)="go({ kind: 'menu' })"
           >
-            Menu
+            {{ i18n.t('tabs.menu') }}
           </button>
           <button
             type="button"
@@ -74,7 +79,7 @@ export type View =
             [attr.aria-current]="view().kind === 'cart' ? 'page' : null"
             (click)="go({ kind: 'cart' })"
           >
-            Your order ({{ store.cartCount() }})
+            {{ i18n.t('tabs.cart', { n: store.cartCount() }) }}
           </button>
           <button
             type="button"
@@ -83,11 +88,11 @@ export type View =
             [attr.aria-current]="view().kind === 'orders' ? 'page' : null"
             (click)="go({ kind: 'orders' })"
           >
-            Placed ({{ store.myOrders().length }})
+            {{ i18n.t('tabs.placed', { n: store.myOrders().length }) }}
           </button>
         </nav>
-        @if (notice()) {
-          <p class="notice" role="status" data-testid="notice">{{ notice() }}</p>
+        @if (notice(); as key) {
+          <p class="notice" role="status" data-testid="notice">{{ i18n.t(key) }}</p>
         }
         @switch (view().kind) {
           @case ('item') {
@@ -111,18 +116,21 @@ export type View =
               data-testid="cartbar"
               (click)="go({ kind: 'cart' })"
             >
-              View order · {{ store.cartCount() }}
-              {{ store.cartCount() === 1 ? 'item' : 'items' }} ·
-              {{ rm(store.cartTotal()) }}
+              {{
+                i18n.t(store.cartCount() === 1 ? 'cartbar.one' : 'cartbar.many', {
+                  n: store.cartCount(),
+                  total: rm(store.cartTotal())
+                })
+              }}
             </button>
           </div>
         }
       }
     </main>
     <footer class="foot">
-      Demo with made-up stalls and prices. Orders stay on this phone; nothing is paid in the app.
-      <nav aria-label="Stall screens" class="foot__stalls">
-        Stall staff:
+      {{ i18n.t('foot.customer') }}
+      <nav [attr.aria-label]="i18n.t('foot.stallNav')" class="foot__stalls">
+        {{ i18n.t('foot.stallStaff') }}
         @for (s of store.shop().stalls; track s.id) {
           <a [href]="'?stall=' + s.id">{{ s.name }}</a>
         }
@@ -281,11 +289,12 @@ export type View =
 })
 export class App {
   readonly store = inject(OrderStore);
+  readonly i18n = inject(I18n);
   private readonly injector = inject(Injector);
   private readonly host = inject(ElementRef<HTMLElement>);
 
   readonly view = signal<View>({ kind: 'menu' });
-  readonly notice = signal('');
+  readonly notice = signal<UiKey | null>(null);
 
   constructor() {
     const table = new URLSearchParams(globalThis.location?.search ?? '').get('table');
@@ -302,7 +311,7 @@ export class App {
   }
 
   go(next: View): void {
-    if (next.kind !== 'orders') this.notice.set('');
+    if (next.kind !== 'orders') this.notice.set(null);
     this.view.set(next);
     this.focusHeading();
   }
@@ -314,14 +323,14 @@ export class App {
 
   changeTable(): void {
     this.store.clearTable();
-    this.notice.set('');
+    this.notice.set(null);
     this.view.set({ kind: 'menu' });
     this.focusHeading();
   }
 
   onPlaced(): void {
     this.view.set({ kind: 'orders' });
-    this.notice.set('Order sent. Each stall now has its part.');
+    this.notice.set('notice.placed');
     this.focusHeading();
   }
 

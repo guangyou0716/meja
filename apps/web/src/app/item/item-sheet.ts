@@ -8,7 +8,15 @@ import {
   output,
   signal
 } from '@angular/core';
-import { formatRM, MAX_NOTE, MAX_QTY, priceLine, type ChoiceGroup } from '@meja/domain';
+import {
+  formatRM,
+  MAX_NOTE,
+  MAX_QTY,
+  priceLine,
+  type ChoiceGroup,
+  type DomainError
+} from '@meja/domain';
+import { I18n } from '../i18n/i18n';
 import { OrderStore } from '../state/order-store';
 
 /** One item: its choices (sugar, ice, add-ons...), how many, a note, and "Add to order". */
@@ -46,11 +54,11 @@ import { OrderStore } from '../state/order-store';
             </fieldset>
           }
           <div class="qty" role="group" aria-labelledby="qty-label">
-            <span id="qty-label">Quantity</span>
+            <span id="qty-label">{{ i18n.t('item.qty') }}</span>
             <button
               type="button"
               class="btn btn--icon"
-              aria-label="One less"
+              [attr.aria-label]="i18n.t('item.less')"
               [disabled]="qty() <= 1"
               (click)="qty.set(qty() - 1)"
             >
@@ -60,7 +68,7 @@ import { OrderStore } from '../state/order-store';
             <button
               type="button"
               class="btn btn--icon"
-              aria-label="One more"
+              [attr.aria-label]="i18n.t('item.more')"
               [disabled]="qty() >= maxQty"
               (click)="qty.set(qty() + 1)"
             >
@@ -68,7 +76,7 @@ import { OrderStore } from '../state/order-store';
             </button>
           </div>
           <label class="note">
-            <span>Note for the stall (optional)</span>
+            <span>{{ i18n.t('item.note') }}</span>
             <input
               type="text"
               [maxLength]="maxNote"
@@ -77,13 +85,15 @@ import { OrderStore } from '../state/order-store';
               data-testid="note"
             />
           </label>
-          @if (error()) {
-            <p class="error" role="alert" data-testid="item-error">{{ error() }}</p>
+          @if (error(); as e) {
+            <p class="error" role="alert" data-testid="item-error">{{ i18n.error(e) }}</p>
           }
           <div class="actions">
-            <button type="button" class="btn btn--quiet" (click)="done.emit()">Back to menu</button>
+            <button type="button" class="btn btn--quiet" (click)="done.emit()">
+              {{ i18n.t('item.back') }}
+            </button>
             <button type="submit" class="btn btn--primary" data-testid="add-to-order">
-              Add to order · {{ total() }}
+              {{ i18n.t('item.add', { total: total() }) }}
             </button>
           </div>
         </form>
@@ -189,6 +199,7 @@ import { OrderStore } from '../state/order-store';
 })
 export class ItemSheet implements OnInit {
   private readonly store = inject(OrderStore);
+  readonly i18n = inject(I18n);
   readonly itemId = input.required<string>();
   readonly done = output<void>();
   readonly maxQty = MAX_QTY;
@@ -205,7 +216,7 @@ export class ItemSheet implements OnInit {
   readonly picked = signal<Record<string, readonly string[]>>({});
   readonly qty = signal(1);
   readonly note = signal('');
-  readonly error = signal('');
+  readonly error = signal<DomainError | null>(null);
 
   readonly base = computed(() => formatRM(this.item()?.price ?? 0));
 
@@ -233,10 +244,10 @@ export class ItemSheet implements OnInit {
   }
 
   hint(g: ChoiceGroup): string {
-    if (g.min === 1 && g.max === 1) return '(choose 1)';
-    if (g.min === 0 && g.max === 1) return '(optional)';
-    if (g.min === 0) return `(optional, up to ${g.max})`;
-    return `(choose ${g.min} to ${g.max})`;
+    if (g.min === 1 && g.max === 1) return this.i18n.t('item.choose1');
+    if (g.min === 0 && g.max === 1) return this.i18n.t('item.optional');
+    if (g.min === 0) return this.i18n.t('item.optionalUpTo', { max: g.max });
+    return this.i18n.t('item.chooseRange', { min: g.min, max: g.max });
   }
 
   delta(sen: number): string {
@@ -252,7 +263,7 @@ export class ItemSheet implements OnInit {
   }
 
   toggle(g: ChoiceGroup, optionId: string): void {
-    this.error.set('');
+    this.error.set(null);
     this.picked.update((p) => {
       const now = p[g.id] ?? [];
       if (g.max === 1) return { ...p, [g.id]: [optionId] };
@@ -275,7 +286,7 @@ export class ItemSheet implements OnInit {
     };
     const check = priceLine(this.store.shop(), line, 'check');
     if (!check.ok) {
-      this.error.set(check.error.message);
+      this.error.set(check.error);
       return;
     }
     this.store.addToCart(line);

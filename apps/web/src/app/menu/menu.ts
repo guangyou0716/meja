@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import { formatRM, type MenuItem } from '@meja/domain';
+import { I18n } from '../i18n/i18n';
 import { OrderStore } from '../state/order-store';
 
 /** The menu, one section per stall in the shop's order. */
@@ -15,7 +16,7 @@ import { OrderStore } from '../state/order-store';
       >
         <h2 [id]="'stall-' + section.stall.id">{{ section.stall.name }}</h2>
         @if (!section.stall.open) {
-          <p class="muted" data-testid="stall-closed">Closed now: not taking orders.</p>
+          <p class="muted" data-testid="stall-closed">{{ i18n.t('menu.closed') }}</p>
         }
         <ul class="items">
           @for (item of section.items; track item.id) {
@@ -23,15 +24,15 @@ import { OrderStore } from '../state/order-store';
               <span class="item__name">{{ item.name }}</span>
               <span class="item__price">{{ price(item) }}</span>
               @if (item.soldOut) {
-                <span class="tag" data-testid="sold-out">Sold out</span>
+                <span class="tag" data-testid="sold-out">{{ i18n.t('menu.soldOut') }}</span>
               } @else if (section.stall.open) {
                 <button
                   type="button"
                   class="btn"
-                  [attr.aria-label]="'Add ' + item.name"
+                  [attr.aria-label]="i18n.t('menu.addLabel', { name: item.name })"
                   (click)="pick.emit(item.id)"
                 >
-                  Add
+                  {{ i18n.t('menu.add') }}
                 </button>
               }
             </li>
@@ -89,6 +90,7 @@ import { OrderStore } from '../state/order-store';
 })
 export class Menu {
   private readonly store = inject(OrderStore);
+  readonly i18n = inject(I18n);
   readonly pick = output<string>();
 
   readonly sections = computed(() => {

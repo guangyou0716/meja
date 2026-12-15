@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { demoShop } from '@meja/domain';
+import { I18n } from '../i18n/i18n';
+import { LangSwitch } from '../i18n/lang-switch';
 import { StallStore } from '../state/stall-store';
 import { StallScreen } from './stall-screen';
 
@@ -17,24 +19,26 @@ export function stallIdFromSearch(search: string): string | null {
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [StallScreen],
+  imports: [StallScreen, LangSwitch],
   template: `
     <header class="top">
       <div class="top__brand">
         <span class="logo" aria-hidden="true">meja</span>
-        <span class="top__shop">Kopitiam Contoh <span class="demo">demo</span></span>
+        <span class="top__shop"
+          >Kopitiam Contoh <span class="demo">{{ i18n.t('app.demo') }}</span></span
+        >
       </div>
       <div class="top__stall">
         <span data-testid="stall-name">{{ store.stall()?.name }}</span>
-        <a class="back" href="./">Customer screen</a>
+        <a class="back" href="./">{{ i18n.t('stall.back') }}</a>
       </div>
+      <app-lang-switch />
     </header>
     <main class="main">
       <app-stall-screen />
     </main>
     <footer class="foot">
-      Demo with made-up stalls and prices. This screen and the customers' phones share this
-      browser's saved data; nothing is paid in the app.
+      {{ i18n.t('stall.foot') }}
     </footer>
   `,
   styles: `
@@ -105,6 +109,7 @@ export function stallIdFromSearch(search: string): string | null {
 })
 export class StallApp {
   readonly store = inject(StallStore);
+  readonly i18n = inject(I18n);
 
   constructor() {
     this.store.chooseStall(stallIdFromSearch(globalThis.location?.search ?? '') ?? '');
