@@ -42,8 +42,7 @@ connection must not order everything twice.
   what to pay that stall.
 - Saved in `localStorage` (format version 1; unreadable data is copied aside to `meja.state.unreadable`, never thrown
   away). Focus moves to the new screen's heading on every screen change; checked with axe and layout probes at 320,
-  360, 390, 600, 768 and 1280 px (no sideways scroll). English only for now; Malay and Chinese come with the stall
-  screen.
+  360, 390, 600, 768 and 1280 px (no sideways scroll). English only for now; Malay and Chinese are next.
 
 ## Rules (`packages/domain`)
 
@@ -74,9 +73,11 @@ connection must not order everything twice.
   tested rules.
 - Browser tests: Playwright (Chromium at 390 px and 1280 px) against the production build, served by
   `apps/web/e2e/serve.mjs` with the same headers as the demo (`public/_headers`, CSP included). Every test fails on a
-  console error or a CSP violation; axe-core checks WCAG 2.2 AA on each customer screen; small phones (320/360 px) are
-  checked for sideways scrolling.
-- Next: the stall screen (queue, steps, sold out, amounts due), then a NestJS API with PostgreSQL.
+  console error or a CSP violation; axe-core checks WCAG 2.2 AA on the customer and stall screens. On small phones
+  (320/360 px) `e2e/narrow.e2e.ts` walks every customer screen and every stall screen state (empty, ticket, ready,
+  owed + done, cancel form with error, sold out) and fails on sideways scroll, anything past the screen edge, clipped
+  text, or a control under 44 px (a radio or checkbox counts its label).
+- Next: Malay and Chinese on both screens, then a NestJS API with PostgreSQL.
 
 ## Run
 

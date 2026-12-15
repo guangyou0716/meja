@@ -289,6 +289,10 @@ const ACTION: Partial<Record<TicketStatus, string>> = {
     .num {
       text-align: right;
     }
+    /* Amounts stay on one line on a 320 px phone; headers and table names may wrap. */
+    td.num {
+      white-space: nowrap;
+    }
     .items {
       list-style: none;
       margin: 0.5rem 0 0;

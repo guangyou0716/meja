@@ -80,8 +80,10 @@ export function stallIdFromSearch(search: string): string | null {
     .back {
       color: #fff7ed;
       font-weight: 400;
-      display: inline-block;
-      padding: 0.6rem 0.25rem;
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 0.25rem;
     }
     .main {
       flex: 1;

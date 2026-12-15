@@ -210,7 +210,6 @@ export type View =
       display: flex;
       gap: 0.25rem;
       border-bottom: 2px solid #e7e0d6;
-      overflow-x: auto;
     }
     .tab {
       font: inherit;
@@ -218,11 +217,13 @@ export type View =
       border: 0;
       border-bottom: 3px solid transparent;
       margin-bottom: -2px;
-      padding: 0.6rem 0.75rem;
+      /* Shrink and wrap on a 320 px phone instead of hiding the last tab behind a scroll. */
+      flex: 0 1 auto;
+      padding: 0.6rem 0.6rem;
       min-height: 44px;
       color: #44403c;
       cursor: pointer;
-      white-space: nowrap;
+      text-align: center;
     }
     .tab[aria-current='page'] {
       border-bottom-color: #b45309;
@@ -259,13 +260,16 @@ export type View =
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 0.25rem 1rem;
+      align-items: center;
+      gap: 0 1rem;
       margin-top: 0.4rem;
     }
     .foot__stalls a {
       color: #7c2d12;
-      display: inline-block;
-      padding: 0.6rem 0.25rem;
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 0.25rem;
     }
     .foot {
       text-align: center;
