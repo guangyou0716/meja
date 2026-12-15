@@ -26,13 +26,13 @@ import { OrderStore } from '../state/order-store';
   template: `
     @if (item(); as item) {
       <section class="sheet" aria-labelledby="item-title" data-testid="item-sheet">
-        <h2 id="item-title" tabindex="-1">{{ item.name }}</h2>
+        <h2 id="item-title" tabindex="-1">{{ i18n.name(item) }}</h2>
         <p class="muted">{{ stallName() }} · {{ base() }}</p>
         <form (submit)="$event.preventDefault(); add()">
           @for (g of item.choiceGroups; track g.id) {
             <fieldset [attr.data-testid]="'group-' + g.id">
               <legend>
-                {{ g.name }}
+                {{ i18n.name(g) }}
                 <span class="hint">{{ hint(g) }}</span>
               </legend>
               @for (o of g.options; track o.id) {
@@ -45,7 +45,7 @@ import { OrderStore } from '../state/order-store';
                     [disabled]="g.max > 1 && !isPicked(g.id, o.id) && pickedCount(g.id) >= g.max"
                     (change)="toggle(g, o.id)"
                   />
-                  <span>{{ o.name }}</span>
+                  <span>{{ i18n.name(o) }}</span>
                   @if (o.priceDelta !== 0) {
                     <span class="delta">{{ delta(o.priceDelta) }}</span>
                   }
@@ -210,7 +210,8 @@ export class ItemSheet implements OnInit {
   );
   readonly stallName = computed(() => {
     const item = this.item();
-    return this.store.shop().stalls.find((s) => s.id === item?.stallId)?.name ?? '';
+    const stall = this.store.shop().stalls.find((s) => s.id === item?.stallId);
+    return stall ? this.i18n.name(stall) : '';
   });
 
   readonly picked = signal<Record<string, readonly string[]>>({});

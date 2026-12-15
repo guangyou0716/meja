@@ -173,6 +173,37 @@ describe('I18n service', () => {
     expect(i18n.error(e)).toBe('Milo 已售完。');
   });
 
+  it('shop names, table labels and option lists follow the language, with fallbacks', () => {
+    const i18n = TestBed.inject(I18n);
+    const shop = demoShop();
+    const drinks = shop.stalls[0]!;
+    const t3 = shop.tables[2]!;
+    const options = [
+      {
+        groupId: 'temp',
+        groupName: 'Hot or iced',
+        optionId: 'ais',
+        optionName: 'Iced (ais)',
+        optionNames: { ms: 'Ais', zh: '冰 (ais)' },
+        priceDelta: 30
+      },
+      { groupId: 'x', groupName: 'X', optionId: 'y', optionName: 'Only English', priceDelta: 0 }
+    ];
+    expect(i18n.name(drinks)).toBe('Drinks counter');
+    expect(i18n.tableLabel(t3)).toBe('Table 3');
+    expect(i18n.tableLabel(null, 't9')).toBe('t9');
+    expect(i18n.optionList(options)).toBe('Iced (ais), Only English');
+    i18n.set('ms');
+    expect(i18n.name(drinks)).toBe('Kaunter minuman');
+    expect(i18n.tableLabel(t3)).toBe('Meja 3');
+    expect(i18n.optionList(options)).toBe('Ais, Only English');
+    i18n.set('zh');
+    expect(i18n.name(drinks)).toBe('饮料柜台');
+    expect(i18n.tableLabel(t3)).toBe('3 号桌');
+    expect(i18n.optionList(options)).toBe('冰 (ais)、Only English');
+    expect(i18n.optionList([])).toBe('');
+  });
+
   it('every locale is offered', () => {
     expect(LOCALES).toEqual(['en', 'ms', 'zh']);
   });

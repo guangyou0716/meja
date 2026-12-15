@@ -1,6 +1,12 @@
 import { DOCUMENT } from '@angular/common';
 import { effect, inject, Injectable, signal } from '@angular/core';
-import type { DomainError } from '@meja/domain';
+import {
+  localName,
+  type DomainError,
+  type OtherNames,
+  type PickedOption,
+  type Table
+} from '@meja/domain';
 import {
   domainMs,
   domainZh,
@@ -73,6 +79,23 @@ export class I18n {
 
   t(key: UiKey, params?: Params): string {
     return fill(UI[this.locale()][key], params);
+  }
+
+  /** A stall, item, choice or order line name in the chosen language (the shop's translation). */
+  name(thing: { readonly name: string; readonly names?: OtherNames | undefined }): string {
+    return localName(thing, this.locale());
+  }
+
+  /** A table's label in the chosen language ("Meja 3", "3 号桌"); `fallback` if there is no table. */
+  tableLabel(table: Table | null | undefined, fallback = ''): string {
+    return table ? localName({ name: table.label, names: table.names }, this.locale()) : fallback;
+  }
+
+  /** Picked options of an order line, e.g. "Iced (ais), Condensed milk" / "冰 (ais)、炼奶". */
+  optionList(options: readonly PickedOption[]): string {
+    return options
+      .map((o) => localName({ name: o.optionName, names: o.optionNames }, this.locale()))
+      .join(this.locale() === 'zh' ? '、' : ', ');
   }
 
   /** A domain error in the chosen language (English: the domain's own message). */

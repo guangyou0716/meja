@@ -11,7 +11,7 @@ import { OrderStore } from '../state/order-store';
   template: `
     <section aria-labelledby="cart-title" class="cart" data-testid="cart">
       <h2 id="cart-title" tabindex="-1">
-        {{ i18n.t('cart.title', { table: store.table()?.label ?? '' }) }}
+        {{ i18n.t('cart.title', { table: i18n.tableLabel(store.table()) }) }}
       </h2>
       @if (store.pricedCart().length === 0) {
         <p class="muted" data-testid="cart-empty">{{ i18n.t('cart.empty') }}</p>
@@ -22,7 +22,7 @@ import { OrderStore } from '../state/order-store';
             <li class="line" data-testid="cart-line">
               @if (p.priced.ok) {
                 <div class="line__main">
-                  <span class="line__name">{{ p.priced.value.name }}</span>
+                  <span class="line__name">{{ i18n.name(p.priced.value) }}</span>
                   <span class="line__price">{{ rm(p.priced.value.lineTotal) }}</span>
                 </div>
                 @if (p.priced.value.options.length > 0) {
@@ -193,11 +193,12 @@ export class Cart {
   }
 
   options(line: OrderLine): string {
-    return line.options.map((o) => o.optionName).join(', ');
+    return this.i18n.optionList(line.options);
   }
 
   nameOf(itemId: string): string {
-    return this.store.shop().items.find((i) => i.id === itemId)?.name ?? itemId;
+    const item = this.store.shop().items.find((i) => i.id === itemId);
+    return item ? this.i18n.name(item) : itemId;
   }
 
   errorText(e: DomainError | 'cart.noTable'): string {

@@ -18,6 +18,8 @@ test('customer switches to BM: every screen in Malay, kept after a reload, axe c
   await expect(page.getByTestId('lang-ms')).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Tambah Nasi lemak' }).click();
   await expect(page.getByTestId('add-to-order')).toHaveText('Tambah ke pesanan · RM 4.50');
+  await expect(page.getByTestId('group-addons').locator('legend')).toContainText('Tambahan');
+  await expect(page.getByTestId('group-addons')).toContainText('Telur goreng');
   await expectNoAxeViolations(page, 'item sheet in BM');
   await page.getByTestId('add-to-order').click();
   await expect(page.getByTestId('cartbar')).toHaveText('Lihat pesanan · 1 item · RM 4.50');
@@ -46,6 +48,10 @@ test('stall screen in 中文: queue, refusal and steps in Chinese; the customer 
     'Char Kuey Teow Contoh：待做的单'
   );
   await expect(stall.getByTestId('stall-ticket-status')).toHaveText('新单');
+  // The same ticket reads in Chinese on the stall: names come from the shop's translations.
+  await expect(stall.getByTestId('stall-ticket')).toContainText('3 号桌');
+  await expect(stall.getByTestId('stall-ticket')).toContainText('1 × 炒粿条 (Char kuey teow)');
+  await expect(stall.getByTestId('stall-ticket')).toContainText('(不辣、普通)');
   await expect(stall.getByTestId('advance')).toHaveText('开始制作');
   await expectNoAxeViolations(stall, 'stall queue in ZH');
 
@@ -61,6 +67,9 @@ test('stall screen in 中文: queue, refusal and steps in Chinese; the customer 
   // The customer's open tab (English) shows the cancel with the stall's reason, in English.
   await expect(page.getByTestId('ticket-status').nth(1)).toHaveText('Cancelled');
   await expect(page.getByTestId('ticket').nth(1)).toContainText('Reason: 今天没有虾了');
+  await expect(page.getByTestId('ticket').nth(1)).toContainText(
+    '1 × Char kuey teow (Not spicy, Regular)'
+  );
 });
 
 test.describe('first visit on a Malay phone', () => {

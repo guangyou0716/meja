@@ -1,7 +1,7 @@
 import { err, ok, type Result } from './errors';
 import type { Sen } from './money';
 import type { Order, OrderLine } from './order';
-import type { Shop } from './shop';
+import type { OtherNames, Shop } from './shop';
 import { isInstant } from './time';
 
 /** new -> preparing -> ready -> served; or new -> cancelled (the stall cannot make it). */
@@ -20,6 +20,8 @@ export interface Ticket {
   readonly tableId: string;
   readonly stallId: string;
   readonly stallName: string;
+  /** The stall's other-language names when the order was placed (absent if none). */
+  readonly stallNames?: OtherNames;
   /** This stall's lines of the order, in the order the customer added them. */
   readonly lines: readonly OrderLine[];
   readonly total: Sen;
@@ -42,12 +44,14 @@ export function splitOrder(order: Order, shop: Shop): Ticket[] {
   );
   for (const stallId of stallIds) {
     const lines = order.lines.filter((l) => l.stallId === stallId);
+    const stall = shop.stalls.find((s) => s.id === stallId);
     tickets.push({
       id: `${order.id}-${stallId}`,
       orderId: order.id,
       tableId: order.tableId,
       stallId,
-      stallName: shop.stalls.find((s) => s.id === stallId)?.name ?? stallId,
+      stallName: stall?.name ?? stallId,
+      ...(stall?.names ? { stallNames: stall.names } : {}),
       lines,
       total: lines.reduce((sum, l) => sum + l.lineTotal, 0),
       status: 'new',

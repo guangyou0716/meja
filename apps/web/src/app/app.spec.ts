@@ -190,6 +190,10 @@ describe('App (customer screen)', () => {
     expect(bm.getAttribute('aria-pressed')).toBe('true');
     expect(localStorage.getItem('meja.locale')).toBe('ms');
     expect(text(el.querySelector('[data-testid="tab-cart"]'))).toBe('Pesanan anda (0)');
+    // Shop data in Malay where the shop gave a Malay name; the same word stays as it is.
+    expect(text(el.querySelector('[data-testid="table-name"]'))).toBe('Meja 2');
+    expect(text(el.querySelector('#stall-drinks'))).toBe('Kaunter minuman');
+    expect(text(el.querySelector('[data-testid="item-kopi"] .item__name'))).toBe('Kopi');
     await click(fixture, el.querySelector<HTMLElement>('[aria-label="Tambah Nasi lemak"]')!);
     expect(text(el.querySelector('[data-testid="add-to-order"]'))).toBe(
       'Tambah ke pesanan · RM 4.50'
@@ -204,6 +208,8 @@ describe('App (customer screen)', () => {
     await click(fixture, el.querySelector<HTMLElement>('[data-testid="lang-zh"]')!);
     expect(text(el.querySelector('[data-testid="notice"]'))).toContain('订单已发送');
     expect(text(el.querySelector('[data-testid="ticket"]'))).toContain('付给此档口 RM 4.50');
+    expect(text(el.querySelector('[data-testid="ticket"]'))).toContain('1 × 椰浆饭 (Nasi lemak)');
+    expect(text(el.querySelector('[data-testid="table-name"]'))).toBe('2 号桌');
     expect(document.documentElement.lang).toBe('zh-Hans');
   });
 

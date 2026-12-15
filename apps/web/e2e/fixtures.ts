@@ -47,13 +47,13 @@ export async function expectNoSidewaysScroll(page: Page): Promise<void> {
 
 /**
  * Customer: Table 3, an iced Kopi with a note (drinks stall) + a Char Kuey Teow (noodle stall).
- * Uses test ids and menu data only, so it works in every app language.
+ * Uses test ids and option ids only, so it works in every app language.
  */
 export async function orderTwoStalls(page: Page): Promise<void> {
   await page.goto('./?table=t3');
   await page.getByTestId('stall').first().waitFor();
   await page.getByTestId('item-kopi').getByRole('button').click();
-  await page.getByLabel('Iced (ais)').check();
+  await page.getByTestId('group-temp').locator('input[value="ais"]').check();
   await page.getByTestId('note').fill('kurang ais');
   await page.getByTestId('add-to-order').click();
   await page.getByTestId('item-ckt-biasa').getByRole('button').click();

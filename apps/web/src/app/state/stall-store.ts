@@ -83,10 +83,6 @@ export class StallStore {
     return true;
   }
 
-  tableLabel(tableId: string): string {
-    return this.shop().tables.find((t) => t.id === tableId)?.label ?? tableId;
-  }
-
   /** Moves a ticket one step forward (new -> preparing -> ready -> served). */
   advance(ticketId: string): Result<Ticket[]> {
     return this.change(ticketId, (t) => {

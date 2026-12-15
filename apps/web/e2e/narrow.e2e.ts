@@ -154,7 +154,7 @@ for (const [width, locale] of CASES) {
     await page.getByTestId('stall').first().waitFor();
     await expectFits(page, `${width} px menu`);
     await page.getByTestId('item-kopi').getByRole('button').click();
-    await page.getByLabel('Iced (ais)').check();
+    await page.getByTestId('group-temp').locator('input[value="ais"]').check();
     await expectFits(page, `${width} px item sheet`);
     await page.getByTestId('add-to-order').click();
     await expectFits(page, `${width} px menu with cart bar`);

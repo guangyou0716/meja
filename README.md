@@ -59,15 +59,21 @@ connection must not order everything twice.
   domain's own message. On-screen messages are kept as keys / domain errors, not strings, so a message already shown
   changes language with the switch.
 - Unit tests check same placeholders in every language, no English left in Malay/Chinese, and that every real domain
-  refusal reads fully in both. Menu content (stall, item, option and table names) is the shop's own data and stays as
-  the shop wrote it.
+  refusal reads fully in both.
+- **Shop names in every language**: stalls, items, choice groups, options and tables can carry the shop's own Malay
+  and Chinese names (`names: { ms, zh }`); a language left out falls back to the main name (Kopi and Nasi Lemak
+  Contoh are the same in Malay). The names are copied into each order line and ticket, so one order reads "1 × Char kuey
+  teow (Not spicy, Regular)" on the customer's English phone and "1 × 炒粿条 (Char kuey teow) (不辣、普通)" on a stall
+  screen set to 中文 (checked by an e2e test).
 
 ## Rules (`packages/domain`)
 
 - **Money in sen only** (`Sen` = whole number; RM 1 = 100 sen). Line total = (item price + option prices) x quantity;
   an option can be cheaper (kopi-O) but a line never goes below zero. `formatRM(1250_00)` → `RM 1,250.00`.
 - **Menu** (`shop.ts`): stalls (open or closed), items on a stall with choice groups (`min`..`max` options, e.g. Sugar:
-  exactly one; Add-ons: up to two), sold-out flag, tables. `validateShop` checks ids, names, prices and group limits.
+  exactly one; Add-ons: up to two), sold-out flag, tables. Optional Malay / Chinese names on each (`localName(thing, lang)` picks one, falling back to
+  the main name). `validateShop` checks ids, names (other-language names too: known language, 1-60 characters),
+  prices and group limits.
 - **Placing an order** (`order.ts`): every cart line is checked against the menu right now (item exists, stall open,
   not sold out, each choice group answered within its limits, no unknown options, quantity 1-20, note up to 80
   characters, at most 30 lines). Names and prices are **copied into the order**, so a later menu change does not alter
@@ -95,7 +101,7 @@ connection must not order everything twice.
   (320/360 px, in English, Malay and Chinese) `e2e/narrow.e2e.ts` walks every customer screen and every stall screen state (empty, ticket, ready,
   owed + done, cancel form with error, sold out) and fails on sideways scroll, anything past the screen edge, clipped
   text, or a control under 44 px (a radio or checkbox counts its label).
-- Next: menu names per language in the shop data, then a NestJS API with PostgreSQL.
+- Next: a NestJS API with PostgreSQL (orders and stall screens across devices), then shop setup screens.
 
 ## Run
 
