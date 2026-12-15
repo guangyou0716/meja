@@ -82,3 +82,34 @@ export function save(storage: Storage, state: Saved): boolean {
     return false;
   }
 }
+
+/**
+ * Stall screen: replaces only the book in the saved state (the customer's table and cart are kept
+ * as they are), so a stall tab never wipes what the customer's tab saved.
+ */
+export function saveBook(storage: Storage, book: Book): boolean {
+  let current: Saved = { tableId: null, cart: [], cartKey: null, book };
+  try {
+    const raw = storage.getItem(STORAGE_KEY);
+    const parsed = raw === null ? null : parse(raw);
+    if (parsed) current = { ...parsed, book };
+  } catch {
+    return false;
+  }
+  return save(storage, current);
+}
+
+/**
+ * Calls `onChange` with the new saved state when ANOTHER tab saves it (the browser sends the
+ * `storage` event only to the other tabs). Returns a function that stops listening.
+ */
+export function watchOtherTabs(onChange: (saved: Saved) => void): () => void {
+  if (typeof addEventListener === 'undefined') return () => undefined;
+  const handler = (e: StorageEvent): void => {
+    if (e.key !== STORAGE_KEY || e.newValue === null) return;
+    const saved = parse(e.newValue);
+    if (saved) onChange(saved);
+  };
+  addEventListener('storage', handler);
+  return () => removeEventListener('storage', handler);
+}

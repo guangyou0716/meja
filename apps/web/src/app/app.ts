@@ -121,6 +121,12 @@ export type View =
     </main>
     <footer class="foot">
       Demo with made-up stalls and prices. Orders stay on this phone; nothing is paid in the app.
+      <nav aria-label="Stall screens" class="foot__stalls">
+        Stall staff:
+        @for (s of store.shop().stalls; track s.id) {
+          <a [href]="'?stall=' + s.id">{{ s.name }}</a>
+        }
+      </nav>
     </footer>
   `,
   styles: `
@@ -248,6 +254,18 @@ export type View =
       width: 100%;
       max-width: 40rem;
       min-height: 3rem;
+    }
+    .foot__stalls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.25rem 1rem;
+      margin-top: 0.4rem;
+    }
+    .foot__stalls a {
+      color: #7c2d12;
+      display: inline-block;
+      padding: 0.6rem 0.25rem;
     }
     .foot {
       text-align: center;

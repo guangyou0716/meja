@@ -1,11 +1,23 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { App } from './app';
+import { StallApp, stallIdFromSearch } from './stall/stall-app';
 import { testProviders } from './state/test-utils';
 
 async function render(search = ''): Promise<{ fixture: ComponentFixture<App>; el: HTMLElement }> {
   history.replaceState(null, '', `/${search}`);
   TestBed.configureTestingModule({ imports: [App], providers: testProviders() });
   const fixture = TestBed.createComponent(App);
+  await fixture.whenStable();
+  return { fixture, el: fixture.nativeElement as HTMLElement };
+}
+
+/** The stall root, as main.ts starts it for `?stall=<id>`. */
+async function renderStall(
+  search: string
+): Promise<{ fixture: ComponentFixture<StallApp>; el: HTMLElement }> {
+  history.replaceState(null, '', `/${search}`);
+  TestBed.configureTestingModule({ imports: [StallApp], providers: testProviders() });
+  const fixture = TestBed.createComponent(StallApp);
   await fixture.whenStable();
   return { fixture, el: fixture.nativeElement as HTMLElement };
 }
@@ -18,7 +30,7 @@ function byText(el: HTMLElement, selector: string, text: string): HTMLElement {
   return found;
 }
 
-async function click(fixture: ComponentFixture<App>, target: HTMLElement): Promise<void> {
+async function click(fixture: ComponentFixture<unknown>, target: HTMLElement): Promise<void> {
   target.click();
   fixture.detectChanges();
   await fixture.whenStable();
@@ -119,5 +131,57 @@ describe('App (customer screen)', () => {
     await click(fixture, byText(el, 'button', 'Change table'));
     expect(el.querySelector('[data-testid="table-picker"]')).not.toBeNull();
     expect(fixture.componentInstance.store.cart()).toEqual([]);
+  });
+
+  it("?stall= opens that stall's screen with its queue; a tap moves the ticket on", async () => {
+    // An order from a phone is already saved.
+    const first = await render('?table=t2');
+    const store = first.fixture.componentInstance.store;
+    store.addToCart({ itemId: 'nasi-lemak-biasa', qty: 1, note: 'extra sambal' });
+    store.place();
+    TestBed.tick();
+    first.fixture.destroy();
+    TestBed.resetTestingModule();
+
+    const { fixture, el } = await renderStall('?stall=nasi-lemak');
+    expect(text(el.querySelector('[data-testid="stall-name"]'))).toBe('Nasi Lemak Contoh');
+    expect(el.querySelector('[data-testid="table-picker"]')).toBeNull();
+    const card = el.querySelector('[data-testid="stall-ticket"]');
+    expect(text(card)).toContain('Table 2');
+    expect(text(card)).toContain('1 × Nasi lemak');
+    expect(text(card)).toContain('Note: extra sambal');
+    expect(text(el.querySelector('[data-testid="stall-ticket-status"]'))).toBe('New');
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="advance"]')!);
+    expect(text(el.querySelector('[data-testid="stall-ticket-status"]'))).toBe('Being made');
+    expect(text(el.querySelector('[data-testid="due-row"]'))).toContain('Table 2');
+  });
+
+  it('cancelling asks for a reason first and shows it', async () => {
+    const first = await render('?table=t2');
+    first.fixture.componentInstance.store.addToCart({ itemId: 'nasi-lemak-biasa', qty: 1 });
+    first.fixture.componentInstance.store.place();
+    TestBed.tick();
+    first.fixture.destroy();
+    TestBed.resetTestingModule();
+
+    const { fixture, el } = await renderStall('?stall=nasi-lemak');
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="cancel-open"]')!);
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="cancel-confirm"]')!);
+    expect(text(el.querySelector('[data-testid="stall-error"]'))).toContain('reason');
+    const input = el.querySelector<HTMLInputElement>('input[type="text"]')!;
+    input.value = 'Sold out';
+    input.dispatchEvent(new Event('input'));
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="cancel-confirm"]')!);
+    expect(el.querySelector('[data-testid="stall-ticket"]')).toBeNull();
+    expect(text(el.querySelector('[data-testid="stall-finished"]'))).toContain('Sold out');
+  });
+
+  it('the customer screen links to the stall screens; an unknown ?stall= is the customer screen', async () => {
+    expect(stallIdFromSearch('?stall=ckt')).toBe('ckt');
+    expect(stallIdFromSearch('?stall=nope')).toBeNull();
+    expect(stallIdFromSearch('?table=t1')).toBeNull();
+    const { el } = await render('?stall=nope');
+    expect(el.querySelector('[data-testid="table-picker"]')).not.toBeNull();
+    expect(el.querySelectorAll('.foot__stalls a')).toHaveLength(3);
   });
 });
