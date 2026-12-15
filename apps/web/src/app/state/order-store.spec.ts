@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { setSoldOut } from '@meja/domain';
 import { OrderStore } from './order-store';
 import { STORAGE_KEY } from './storage';
 import { testProviders } from './test-utils';
@@ -64,13 +63,10 @@ describe('OrderStore', () => {
     store.chooseTable('t2');
     store.addToCart(kopiAis);
     // The kopi sells out between "add" and "place": the first attempt is refused...
-    const shop = store.shop();
-    const sold = setSoldOut(shop, 'kopi', true);
-    if (!sold.ok) throw sold.error;
-    store.shop.set(sold.value);
+    store.soldOut.set(['kopi']);
     expect(store.place().ok).toBe(false);
     // ...it comes back, the customer taps again with the same cart: exactly one order.
-    store.shop.set(shop);
+    store.soldOut.set([]);
     expect(store.place().ok).toBe(true);
     expect(store.book().orders).toHaveLength(1);
     // The first id made was the cart's key; the failed attempt did not make a new one.
@@ -82,10 +78,7 @@ describe('OrderStore', () => {
     store.chooseTable('t2');
     store.addToCart(kopiAis);
     store.addToCart(nasiLemak);
-    const shop = store.shop();
-    const sold = setSoldOut(shop, 'nasi-lemak-biasa', true);
-    if (!sold.ok) throw sold.error;
-    store.shop.set(sold.value);
+    store.soldOut.set(['nasi-lemak-biasa']);
     expect(store.place().ok).toBe(false);
     store.removeLine(1);
     const r = store.place();

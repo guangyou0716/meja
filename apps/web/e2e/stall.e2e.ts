@@ -103,3 +103,31 @@ test('customer screen links to each stall screen; an unknown stall falls back', 
   await page.goto('./?stall=nope');
   await expect(page.getByTestId('table-picker')).toBeVisible();
 });
+
+test('stall tab: marking an item sold out shows "Sold out" on the open customer tab, and back', async ({
+  page,
+  context
+}) => {
+  await page.goto('./?table=t3');
+  const kopi = page.getByTestId('item-kopi');
+  await expect(kopi.getByRole('button', { name: 'Add Kopi' })).toBeVisible();
+
+  const stall = await context.newPage();
+  const errors = watchErrors(stall);
+  await stall.goto('./?stall=drinks');
+  const toggle = stall.getByTestId('sold-out-toggle').filter({ hasText: 'Kopi:' });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expectNoAxeViolations(stall, 'stall sold-out list');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+  await expect(kopi.getByTestId('sold-out')).toBeVisible();
+  await expect(kopi.getByRole('button', { name: 'Add Kopi' })).toHaveCount(0);
+
+  await toggle.click();
+  await expect(kopi.getByRole('button', { name: 'Add Kopi' })).toBeVisible();
+  // The customer's table survived the stall tab's saves.
+  await expect(page.getByTestId('table-name')).toHaveText('Table 3');
+  await expectNoSidewaysScroll(stall);
+  expect(errors, 'stall tab: no console errors or CSP violations').toEqual([]);
+});

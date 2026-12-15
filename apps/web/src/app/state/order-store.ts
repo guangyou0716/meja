@@ -13,6 +13,7 @@ import {
   type Shop
 } from '@meja/domain';
 import { CLOCK, NEW_ID } from './clock';
+import { withSoldOut } from './shop-view';
 import { load, save, watchOtherTabs } from './storage';
 
 /** One cart line with its price now (or why it cannot be ordered any more). */
@@ -33,7 +34,10 @@ export class OrderStore {
   private readonly storage: Storage | null =
     typeof localStorage === 'undefined' ? null : localStorage;
 
-  readonly shop = signal<Shop>(demoShop());
+  /** Item ids the stalls marked sold out (set from the saved state and by other tabs). */
+  readonly soldOut = signal<readonly string[]>([]);
+  /** The demo shop with the items the stalls marked sold out. */
+  readonly shop = computed<Shop>(() => withSoldOut(demoShop(), this.soldOut()));
   readonly book = signal<Book>(emptyBook);
   readonly tableId = signal<string | null>(null);
   readonly cart = signal<readonly CartLine[]>([]);
@@ -70,19 +74,24 @@ export class OrderStore {
       this.cart.set(saved.cart);
       this.cartKey.set(saved.cartKey);
       this.book.set(saved.book);
+      this.soldOut.set(saved.soldOut);
     }
     effect(() => {
       const state = {
         tableId: this.tableId(),
         cart: this.cart(),
         cartKey: this.cartKey(),
+        soldOut: this.soldOut(),
         book: this.book()
       };
       if (this.storage) save(this.storage, state);
     });
     // A stall screen in another tab moves tickets forward: show the new status without a reload.
     // Only the book is taken over; this phone's own table and cart stay as they are.
-    const stop = watchOtherTabs((saved) => this.book.set(saved.book));
+    const stop = watchOtherTabs((saved) => {
+      this.book.set(saved.book);
+      this.soldOut.set(saved.soldOut);
+    });
     inject(DestroyRef).onDestroy(stop);
   }
 

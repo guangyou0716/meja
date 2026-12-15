@@ -1,4 +1,4 @@
-import type { Book, CartLine } from '@meja/domain';
+import { emptyBook, type Book, type CartLine } from '@meja/domain';
 
 /** What the customer's phone keeps between visits (this increment: local only, no server). */
 export interface Saved {
@@ -7,6 +7,8 @@ export interface Saved {
   /** Client key of the cart being placed (kept so a retry of the same cart is not a second order). */
   readonly cartKey: string | null;
   readonly book: Book;
+  /** Item ids the stalls marked sold out (absent in older saves = none). */
+  readonly soldOut: readonly string[];
 }
 
 export const STORAGE_KEY = 'meja.state';
@@ -66,12 +68,14 @@ export function parse(raw: string): Saved | null {
   const cartKey = d['cartKey'];
   const cart = d['cart'];
   const book = d['book'];
+  const soldOut = d['soldOut'] ?? [];
   if (tableId !== null && typeof tableId !== 'string') return null;
   if (cartKey !== null && typeof cartKey !== 'string') return null;
   if (!Array.isArray(cart) || !cart.every(isCartLine)) return null;
   if (!isRecord(book) || !Array.isArray(book['orders']) || !Array.isArray(book['tickets']))
     return null;
-  return { tableId, cartKey, cart, book: book as unknown as Book };
+  if (!Array.isArray(soldOut) || !soldOut.every((x) => typeof x === 'string')) return null;
+  return { tableId, cartKey, cart, soldOut, book: book as unknown as Book };
 }
 
 export function save(storage: Storage, state: Saved): boolean {
@@ -88,7 +92,7 @@ export function save(storage: Storage, state: Saved): boolean {
  * as they are), so a stall tab never wipes what the customer's tab saved.
  */
 export function saveBook(storage: Storage, book: Book): boolean {
-  let current: Saved = { tableId: null, cart: [], cartKey: null, book };
+  let current: Saved = { tableId: null, cart: [], cartKey: null, soldOut: [], book };
   try {
     const raw = storage.getItem(STORAGE_KEY);
     const parsed = raw === null ? null : parse(raw);
@@ -112,4 +116,17 @@ export function watchOtherTabs(onChange: (saved: Saved) => void): () => void {
   };
   addEventListener('storage', handler);
   return () => removeEventListener('storage', handler);
+}
+
+/** Stall screen: replaces only the sold-out list (table, cart and book are kept as saved). */
+export function saveSoldOut(storage: Storage, soldOut: readonly string[]): boolean {
+  let current: Saved = { tableId: null, cart: [], cartKey: null, soldOut, book: emptyBook };
+  try {
+    const raw = storage.getItem(STORAGE_KEY);
+    const parsed = raw === null ? null : parse(raw);
+    if (parsed) current = { ...parsed, soldOut };
+  } catch {
+    return false;
+  }
+  return save(storage, current);
 }

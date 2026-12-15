@@ -1,4 +1,4 @@
-import { load, parse, save, SCHEMA_VERSION, STORAGE_KEY, type Saved } from './storage';
+import { load, parse, save, saveSoldOut, SCHEMA_VERSION, STORAGE_KEY, type Saved } from './storage';
 
 class MemoryStorage implements Storage {
   private data = new Map<string, string>();
@@ -26,6 +26,7 @@ const state: Saved = {
   tableId: 't3',
   cart: [{ itemId: 'kopi', qty: 2, choices: { temp: ['ais'] }, note: 'kurang ais' }],
   cartKey: 'k-1',
+  soldOut: ['kopi'],
   book: { orders: [], tickets: [] }
 };
 
@@ -74,5 +75,24 @@ describe('storage', () => {
       throw new Error('QuotaExceededError');
     };
     expect(save(s, state)).toBe(false);
+  });
+
+  it('reads a save made before the sold-out list existed as "nothing sold out"', () => {
+    const old: Record<string, unknown> = { ...state };
+    delete old['soldOut'];
+    const raw = JSON.stringify({ schemaVersion: SCHEMA_VERSION, data: old });
+    expect(parse(raw)).toEqual({ ...state, soldOut: [] });
+  });
+
+  it('refuses a sold-out list that is not a list of ids', () => {
+    const raw = JSON.stringify({ schemaVersion: SCHEMA_VERSION, data: { ...state, soldOut: [1] } });
+    expect(parse(raw)).toBeNull();
+  });
+
+  it('saveSoldOut changes only the list and keeps the table, cart and book', () => {
+    const s = new MemoryStorage();
+    save(s, state);
+    expect(saveSoldOut(s, ['milo'])).toBe(true);
+    expect(load(s)).toEqual({ ...state, soldOut: ['milo'] });
   });
 });

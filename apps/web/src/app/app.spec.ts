@@ -113,10 +113,7 @@ describe('App (customer screen)', () => {
   it('sold-out items have no Add button', async () => {
     const { fixture, el } = await render('?table=t1');
     const store = fixture.componentInstance.store;
-    store.shop.update((s) => ({
-      ...s,
-      items: s.items.map((i) => (i.id === 'milo' ? { ...i, soldOut: true } : i))
-    }));
+    store.soldOut.set(['milo']);
     fixture.detectChanges();
     await fixture.whenStable();
     const milo = el.querySelector('[data-testid="item-milo"]');

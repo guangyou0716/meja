@@ -132,6 +132,26 @@ const ACTION: Partial<Record<TicketStatus, string>> = {
       </table>
     </section>
 
+    <section aria-labelledby="menu-title" data-testid="stall-menu">
+      <h2 id="menu-title">Sold out</h2>
+      <p class="muted">Tap an item that ran out; customers see it straight away.</p>
+      <ul class="items">
+        @for (i of store.items(); track i.id) {
+          <li>
+            <button
+              type="button"
+              class="btn btn--quiet"
+              data-testid="sold-out-toggle"
+              [attr.aria-pressed]="i.soldOut"
+              (click)="store.setSoldOut(i.id, !i.soldOut)"
+            >
+              {{ i.name }}: {{ i.soldOut ? 'sold out (tap to sell again)' : 'available' }}
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+
     @if (store.finished().length > 0) {
       <section aria-labelledby="done-title" data-testid="stall-finished">
         <h2 id="done-title">Done</h2>
@@ -268,6 +288,19 @@ const ACTION: Partial<Record<TicketStatus, string>> = {
     }
     .num {
       text-align: right;
+    }
+    .items {
+      list-style: none;
+      margin: 0.5rem 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+    .items button {
+      width: 100%;
+      text-align: left;
+      overflow-wrap: anywhere;
     }
     .done li {
       padding: 0.25rem 0;
