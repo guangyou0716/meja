@@ -1,20 +1,28 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { formatRM, type OrderLine, type Ticket, type TicketStatus } from '@meja/domain';
+import {
+  formatRM,
+  type DomainError,
+  type OrderLine,
+  type Ticket,
+  type TicketStatus
+} from '@meja/domain';
+import type { UiKey } from '../i18n/catalog';
+import { I18n } from '../i18n/i18n';
 import { StallStore } from '../state/stall-store';
 
-const LABEL: Record<TicketStatus, string> = {
-  new: 'New',
-  preparing: 'Being made',
-  ready: 'Ready',
-  served: 'Served',
-  cancelled: 'Cancelled'
+const LABEL: Record<TicketStatus, UiKey> = {
+  new: 'stall.new',
+  preparing: 'status.preparing',
+  ready: 'status.ready',
+  served: 'status.served',
+  cancelled: 'status.cancelled'
 };
 
 /** What the one button on a ticket does next. */
-const ACTION: Partial<Record<TicketStatus, string>> = {
-  new: 'Start making',
-  preparing: 'Mark ready',
-  ready: 'Mark served'
+const ACTION: Partial<Record<TicketStatus, UiKey>> = {
+  new: 'action.new',
+  preparing: 'action.preparing',
+  ready: 'action.ready'
 };
 
 /** The stall's screen: its queue, one step forward per tap, cancel with a reason, and what is owed. */
@@ -23,9 +31,11 @@ const ACTION: Partial<Record<TicketStatus, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section aria-labelledby="queue-title" data-testid="stall-queue">
-      <h1 id="queue-title" tabindex="-1">{{ store.stall()?.name }}: queue</h1>
-      @if (message()) {
-        <p class="error" role="alert" data-testid="stall-error">{{ message() }}</p>
+      <h1 id="queue-title" tabindex="-1">
+        {{ i18n.t('stall.queue', { stall: store.stall()?.name ?? '' }) }}
+      </h1>
+      @if (message(); as e) {
+        <p class="error" role="alert" data-testid="stall-error">{{ i18n.error(e) }}</p>
       }
       <ol class="queue">
         @for (t of store.queue(); track t.id) {
@@ -36,7 +46,7 @@ const ACTION: Partial<Record<TicketStatus, string>> = {
                 {{ label(t.status) }}
               </span>
             </div>
-            <p class="muted">Ordered {{ time(t) }}</p>
+            <p class="muted">{{ i18n.t('stall.ordered', { time: time(t) }) }}</p>
             <ul class="lines">
               @for (l of t.lines; track l.lineId) {
                 <li>
@@ -45,7 +55,7 @@ const ACTION: Partial<Record<TicketStatus, string>> = {
                     <span> ({{ options(l) }})</span>
                   }
                   @if (l.note) {
-                    <span class="note"> · Note: {{ l.note }}</span>
+                    <span class="note"> · {{ i18n.t('cart.note', { note: l.note }) }}</span>
                   }
                 </li>
               }
@@ -53,9 +63,10 @@ const ACTION: Partial<Record<TicketStatus, string>> = {
             <p class="muted">{{ rm(t.total) }}</p>
             @if (cancelling() === t.id) {
               <form class="cancel" (submit)="$event.preventDefault(); confirmCancel(t)">
-                <label [for]="'why-' + t.id">Why can't you make it? (the table sees this)</label>
+                <label [for]="'why-' + t.id">{{ i18n.t('stall.why') }}</label>
                 <input
                   [id]="'why-' + t.id"
+                  data-testid="cancel-reason"
                   class="input"
                   type="text"
                   maxlength="80"
@@ -65,10 +76,10 @@ const ACTION: Partial<Record<TicketStatus, string>> = {
                 />
                 <div class="row">
                   <button type="submit" class="btn btn--primary" data-testid="cancel-confirm">
-                    Cancel this ticket
+                    {{ i18n.t('stall.cancelConfirm') }}
                   </button>
                   <button type="button" class="btn btn--quiet" (click)="cancelling.set(null)">
-                    Keep it
+                    {{ i18n.t('stall.keep') }}
                   </button>
                 </div>
               </form>
@@ -89,7 +100,7 @@ const ACTION: Partial<Record<TicketStatus, string>> = {
                     data-testid="cancel-open"
                     (click)="openCancel(t)"
                   >
-                    Can't make it
+                    {{ i18n.t('stall.cantMake') }}
                   </button>
                 }
               </div>
@@ -97,23 +108,21 @@ const ACTION: Partial<Record<TicketStatus, string>> = {
           </li>
         } @empty {
           <li class="muted" data-testid="stall-empty">
-            No tickets waiting. New orders show up here.
+            {{ i18n.t('stall.empty') }}
           </li>
         }
       </ol>
     </section>
 
     <section aria-labelledby="due-title" class="due" data-testid="stall-due">
-      <h2 id="due-title">Owed by each table</h2>
-      <p class="muted">
-        Served tickets are due; the rest are still being made. Nothing is paid in the app.
-      </p>
+      <h2 id="due-title">{{ i18n.t('due.title') }}</h2>
+      <p class="muted">{{ i18n.t('due.help') }}</p>
       <table>
         <thead>
           <tr>
-            <th scope="col">Table</th>
-            <th scope="col" class="num">Due</th>
-            <th scope="col" class="num">Still being made</th>
+            <th scope="col">{{ i18n.t('due.table') }}</th>
+            <th scope="col" class="num">{{ i18n.t('due.due') }}</th>
+            <th scope="col" class="num">{{ i18n.t('due.pending') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -125,7 +134,7 @@ const ACTION: Partial<Record<TicketStatus, string>> = {
             </tr>
           } @empty {
             <tr>
-              <td colspan="3" class="muted">Nothing yet.</td>
+              <td colspan="3" class="muted">{{ i18n.t('due.none') }}</td>
             </tr>
           }
         </tbody>
@@ -133,8 +142,8 @@ const ACTION: Partial<Record<TicketStatus, string>> = {
     </section>
 
     <section aria-labelledby="menu-title" data-testid="stall-menu">
-      <h2 id="menu-title">Sold out</h2>
-      <p class="muted">Tap an item that ran out; customers see it straight away.</p>
+      <h2 id="menu-title">{{ i18n.t('soldOut.title') }}</h2>
+      <p class="muted">{{ i18n.t('soldOut.help') }}</p>
       <ul class="items">
         @for (i of store.items(); track i.id) {
           <li>
@@ -145,7 +154,7 @@ const ACTION: Partial<Record<TicketStatus, string>> = {
               [attr.aria-pressed]="i.soldOut"
               (click)="store.setSoldOut(i.id, !i.soldOut)"
             >
-              {{ i.name }}: {{ i.soldOut ? 'sold out (tap to sell again)' : 'available' }}
+              {{ i18n.t(i.soldOut ? 'soldOut.on' : 'soldOut.off', { name: i.name }) }}
             </button>
           </li>
         }
@@ -154,7 +163,7 @@ const ACTION: Partial<Record<TicketStatus, string>> = {
 
     @if (store.finished().length > 0) {
       <section aria-labelledby="done-title" data-testid="stall-finished">
-        <h2 id="done-title">Done</h2>
+        <h2 id="done-title">{{ i18n.t('done.title') }}</h2>
         <ul class="done">
           @for (t of store.finished(); track t.id) {
             <li>
@@ -314,7 +323,9 @@ const ACTION: Partial<Record<TicketStatus, string>> = {
 })
 export class StallScreen {
   readonly store = inject(StallStore);
-  readonly message = signal('');
+  readonly i18n = inject(I18n);
+  /** The last refused step, shown in the chosen language (and re-shown if the language changes). */
+  readonly message = signal<DomainError | null>(null);
   readonly cancelling = signal<string | null>(null);
   readonly reason = signal('');
 
@@ -323,11 +334,12 @@ export class StallScreen {
   }
 
   label(s: TicketStatus): string {
-    return LABEL[s];
+    return this.i18n.t(LABEL[s]);
   }
 
   action(s: TicketStatus): string {
-    return ACTION[s] ?? '';
+    const key = ACTION[s];
+    return key ? this.i18n.t(key) : '';
   }
 
   /** HH:MM the order came in, in this device's time zone. */
@@ -342,18 +354,18 @@ export class StallScreen {
 
   advance(t: Ticket): void {
     const r = this.store.advance(t.id);
-    this.message.set(r.ok ? '' : r.error.message);
+    this.message.set(r.ok ? null : r.error);
   }
 
   openCancel(t: Ticket): void {
-    this.message.set('');
+    this.message.set(null);
     this.reason.set('');
     this.cancelling.set(t.id);
   }
 
   confirmCancel(t: Ticket): void {
     const r = this.store.cancel(t.id, this.reason());
-    this.message.set(r.ok ? '' : r.error.message);
+    this.message.set(r.ok ? null : r.error);
     if (r.ok) this.cancelling.set(null);
   }
 }

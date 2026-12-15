@@ -1,13 +1,15 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { formatRM, type Order, type OrderLine, type TicketStatus } from '@meja/domain';
+import type { UiKey } from '../i18n/catalog';
+import { I18n } from '../i18n/i18n';
 import { OrderStore } from '../state/order-store';
 
-const LABEL: Record<TicketStatus, string> = {
-  new: 'Sent to stall',
-  preparing: 'Being made',
-  ready: 'Ready',
-  served: 'Served',
-  cancelled: 'Cancelled'
+const LABEL: Record<TicketStatus, UiKey> = {
+  new: 'status.new',
+  preparing: 'status.preparing',
+  ready: 'status.ready',
+  served: 'status.served',
+  cancelled: 'status.cancelled'
 };
 
 /** The orders placed from this phone for this table, with each stall's part and its status. */
@@ -16,10 +18,12 @@ const LABEL: Record<TicketStatus, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section aria-labelledby="orders-title" class="orders" data-testid="orders">
-      <h2 id="orders-title" tabindex="-1">Orders for {{ store.table()?.label }}</h2>
+      <h2 id="orders-title" tabindex="-1">
+        {{ i18n.t('orders.title', { table: store.table()?.label ?? '' }) }}
+      </h2>
       @for (order of store.myOrders(); track order.id) {
         <article class="order" data-testid="order">
-          <h3>Order at {{ time(order) }} · {{ rm(order.total) }}</h3>
+          <h3>{{ i18n.t('orders.at', { time: time(order), total: rm(order.total) }) }}</h3>
           <ul class="tickets">
             @for (t of store.ticketsOf(order.id); track t.id) {
               <li class="ticket" data-testid="ticket">
@@ -30,18 +34,18 @@ const LABEL: Record<TicketStatus, string> = {
                   </span>
                 </div>
                 <p class="ticket__lines">{{ linesOf(t.lines) }}</p>
-                <p class="ticket__pay">Pay this stall {{ rm(t.total) }}</p>
+                <p class="ticket__pay">{{ i18n.t('orders.pay', { total: rm(t.total) }) }}</p>
                 @if (t.cancelReason) {
-                  <p class="ticket__lines">Reason: {{ t.cancelReason }}</p>
+                  <p class="ticket__lines">
+                    {{ i18n.t('orders.reason', { reason: t.cancelReason }) }}
+                  </p>
                 }
               </li>
             }
           </ul>
         </article>
       } @empty {
-        <p class="muted" data-testid="orders-empty">
-          No orders from this phone for this table yet.
-        </p>
+        <p class="muted" data-testid="orders-empty">{{ i18n.t('orders.empty') }}</p>
       }
     </section>
   `,
@@ -125,13 +129,14 @@ const LABEL: Record<TicketStatus, string> = {
 })
 export class OrderStatus {
   readonly store = inject(OrderStore);
+  readonly i18n = inject(I18n);
 
   rm(sen: number): string {
     return formatRM(sen);
   }
 
   label(s: TicketStatus): string {
-    return LABEL[s];
+    return this.i18n.t(LABEL[s]);
   }
 
   /** HH:MM of the order, in the phone's own time zone. */

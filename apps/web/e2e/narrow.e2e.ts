@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import {
   expect,
   expectNoAxeViolations,
@@ -70,18 +70,31 @@ async function expectFits(page: Page, label: string): Promise<void> {
   expect(await layoutProblems(page), `layout problems on ${label}`).toEqual([]);
 }
 
-for (const width of [320, 360]) {
-  test(`stall screen at ${width} px: every state fits, controls >= 44 px, axe clean`, async ({
+/** Every width in every language: Malay is the longest text, Chinese the widest glyphs. */
+const CASES = [320, 360].flatMap((w) => (['en', 'ms', 'zh'] as const).map((l) => [w, l] as const));
+
+/** Starts the app in a language (as if chosen earlier on this device). */
+async function useLocale(context: BrowserContext, locale: string): Promise<void> {
+  await context.addInitScript((l) => localStorage.setItem('meja.locale', l), locale);
+}
+
+for (const [width, locale] of CASES) {
+  test(`stall screen at ${width} px in ${locale}: every state fits, controls >= 44 px, axe clean`, async ({
     page,
     context
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone-390', 'one phone project is enough');
+    await useLocale(context, locale);
     await page.setViewportSize({ width, height: 700 });
     // Empty queue first (fresh storage, nothing ordered yet).
     const stall = await context.newPage();
     await stall.setViewportSize({ width, height: 700 });
     await stall.goto('./?stall=drinks');
     await expect(stall.getByTestId('stall-empty')).toBeVisible();
+    await expect(stall.locator('html')).toHaveAttribute(
+      'lang',
+      locale === 'zh' ? 'zh-Hans' : locale
+    );
     await expectFits(stall, `${width} px empty queue`);
 
     // A ticket with options and a note arrives live.
@@ -93,7 +106,7 @@ for (const width of [320, 360]) {
     // Ready, then served: the owed-by-table table and the done list.
     await stall.getByTestId('advance').click();
     await stall.getByTestId('advance').click();
-    await expect(stall.getByTestId('stall-ticket-status')).toHaveText('Ready');
+    await expect(stall.getByTestId('stall-ticket')).toHaveAttribute('data-status', 'ready');
     await expectFits(stall, `${width} px ready ticket`);
     await stall.getByTestId('advance').click();
     await expect(stall.getByTestId('due-amount')).toHaveText('RM 2.10');
@@ -107,7 +120,7 @@ for (const width of [320, 360]) {
     await expect(stall.getByTestId('stall-error')).toBeVisible();
     await expectFits(stall, `${width} px cancel form with error`);
     await expectNoAxeViolations(stall, `${width} px cancel form`);
-    await stall.getByLabel("Why can't you make it?").fill('Habis udang hari ini, maaf ya');
+    await stall.getByTestId('cancel-reason').fill('Habis udang hari ini, maaf ya');
     await stall.getByTestId('cancel-confirm').click();
     await expect(stall.getByTestId('stall-finished')).toContainText('Habis udang');
     await expectFits(stall, `${width} px cancelled in done list`);
@@ -115,7 +128,7 @@ for (const width of [320, 360]) {
     // A sold-out item.
     await stall
       .getByTestId('sold-out-toggle')
-      .filter({ hasText: 'Char kuey teow:' })
+      .filter({ hasText: 'Char kuey teow' })
       .first()
       .click();
     await expect(stall.getByTestId('sold-out-toggle').first()).toHaveAttribute(
@@ -126,11 +139,13 @@ for (const width of [320, 360]) {
   });
 }
 
-for (const width of [320, 360]) {
-  test(`customer screens at ${width} px: menu, item sheet, cart and orders fit, controls >= 44 px`, async ({
-    page
+for (const [width, locale] of CASES) {
+  test(`customer screens at ${width} px in ${locale}: menu, item sheet, cart and orders fit, controls >= 44 px`, async ({
+    page,
+    context
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone-390', 'one phone project is enough');
+    await useLocale(context, locale);
     await page.setViewportSize({ width, height: 700 });
     await page.goto('./');
     await expect(page.getByTestId('table-picker')).toBeVisible();
@@ -138,7 +153,7 @@ for (const width of [320, 360]) {
     await page.goto('./?table=t3');
     await page.getByTestId('stall').first().waitFor();
     await expectFits(page, `${width} px menu`);
-    await page.getByRole('button', { name: 'Add Kopi' }).click();
+    await page.getByTestId('item-kopi').getByRole('button').click();
     await page.getByLabel('Iced (ais)').check();
     await expectFits(page, `${width} px item sheet`);
     await page.getByTestId('add-to-order').click();
