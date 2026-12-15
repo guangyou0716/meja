@@ -69,6 +69,10 @@ connection must not order everything twice.
 - `apps/web`: Angular 22 (standalone components, signals, zoneless, `OnPush`), unit and component tests with the
   Angular Vitest builder (TestBed + jsdom). The domain package is imported as source, so the screen uses exactly the
   tested rules.
+- Browser tests: Playwright (Chromium at 390 px and 1280 px) against the production build, served by
+  `apps/web/e2e/serve.mjs` with the same headers as the demo (`public/_headers`, CSP included). Every test fails on a
+  console error or a CSP violation; axe-core checks WCAG 2.2 AA on each customer screen; small phones (320/360 px) are
+  checked for sideways scrolling.
 - Next: the stall screen (queue, steps, sold out, amounts due), then a NestJS API with PostgreSQL.
 
 ## Run
@@ -77,6 +81,9 @@ connection must not order everything twice.
 npm ci
 npm run format:check && npm run lint && npm run typecheck && npm test && npm run build
 npm start --workspace @meja/web   # http://localhost:4200/?table=t3
+
+# browser tests (after npm run build; first time: npx playwright install chromium)
+npm run e2e --workspace @meja/web
 ```
 
 ## Demo deploy
