@@ -70,6 +70,9 @@ export const en = {
   'orders.reason': 'Reason: {reason}',
   'orders.empty': 'No orders from this phone for this table yet.',
   'stall.back': 'Customer screen',
+  'update.ready': 'A new version of meja is ready.',
+  'update.reload': 'Reload',
+  'update.broken': 'This saved copy of meja is out of date. Reload to get the current one.',
   'stall.foot':
     "Demo with made-up stalls and prices. This screen and the customers' phones share this browser's saved data; nothing is paid in the app.",
   'stall.queue': '{stall}: queue',
@@ -154,6 +157,10 @@ export const ms: Record<UiKey, string> = {
   'orders.reason': 'Sebab: {reason}',
   'orders.empty': 'Belum ada pesanan dari telefon ini untuk meja ini.',
   'stall.back': 'Skrin pelanggan',
+  'update.ready': 'Versi baharu meja sudah sedia.',
+  'update.reload': 'Muat semula',
+  'update.broken':
+    'Salinan meja yang disimpan ini sudah lama. Muat semula untuk mendapatkan versi terkini.',
   'stall.foot':
     'Demo dengan gerai dan harga rekaan. Skrin ini dan telefon pelanggan berkongsi data yang disimpan dalam pelayar ini; tiada bayaran dalam aplikasi.',
   'stall.queue': '{stall}: senarai tiket',
@@ -234,6 +241,9 @@ export const zh: Record<UiKey, string> = {
   'orders.reason': '原因：{reason}',
   'orders.empty': '这部手机还没有为这一桌下过单。',
   'stall.back': '顾客页面',
+  'update.ready': 'meja 新版本已准备好。',
+  'update.reload': '重新加载',
+  'update.broken': '此设备上保存的 meja 已过时。请重新加载以获取最新版本。',
   'stall.foot':
     '演示版，档口和价格均为虚构。本页面与顾客手机共用此浏览器保存的数据；应用内不付款。',
   'stall.queue': '{stall}：待做的单',

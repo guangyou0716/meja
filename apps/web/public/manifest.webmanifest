@@ -1,0 +1,36 @@
+{
+  "id": "./",
+  "name": "meja · order from your table (demo)",
+  "short_name": "meja",
+  "description": "Demo: order from several kopitiam stalls at one table with one QR code. Made-up stalls and prices; nothing is paid in the app.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff7ed",
+  "theme_color": "#7c2d12",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "Drinks counter screen", "short_name": "Drinks", "url": "./?stall=drinks" },
+    {
+      "name": "Nasi Lemak Contoh screen",
+      "short_name": "Nasi lemak",
+      "url": "./?stall=nasi-lemak"
+    },
+    {
+      "name": "Char Kuey Teow Contoh screen",
+      "short_name": "Char kuey teow",
+      "url": "./?stall=ckt"
+    }
+  ]
+}

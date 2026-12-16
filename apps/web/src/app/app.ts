@@ -16,6 +16,7 @@ import { ItemSheet } from './item/item-sheet';
 import { Menu } from './menu/menu';
 import { OrderStore } from './state/order-store';
 import { OrderStatus } from './status/order-status';
+import { UpdateBanner } from './update/update-banner';
 
 export type View =
   { kind: 'menu' } | { kind: 'item'; itemId: string } | { kind: 'cart' } | { kind: 'orders' };
@@ -24,7 +25,7 @@ export type View =
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Menu, ItemSheet, Cart, OrderStatus, LangSwitch],
+  imports: [Menu, ItemSheet, Cart, OrderStatus, LangSwitch, UpdateBanner],
   template: `
     <header class="top">
       <div class="top__brand">
@@ -44,6 +45,7 @@ export type View =
       <app-lang-switch />
     </header>
 
+    <app-update-banner />
     <main class="main" #main>
       @if (!store.table()) {
         <section aria-labelledby="pick-title" data-testid="table-picker">
