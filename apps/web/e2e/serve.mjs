@@ -23,11 +23,20 @@ const types = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
-  '.json': 'application/json'
+  '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png'
 };
 
 createServer(async (req, res) => {
-  let path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+  const url = new URL(req.url ?? '/', 'http://x');
+  let path = decodeURIComponent(url.pathname);
+  // Cloudflare's default html_handling sends /index.html to / (307, query kept); the service
+  // worker fetches /index.html, so the tests go through the same redirect as the live demo.
+  if (path === '/index.html') {
+    res.writeHead(307, { ...headers, location: `/${url.search}` }).end();
+    return;
+  }
   if (path === '/') path = '/index.html';
   const file = normalize(join(root, path));
   // Only files inside the build; _headers is configuration, not content (as on Cloudflare).

@@ -4,6 +4,7 @@ import { I18n } from '../i18n/i18n';
 import { LangSwitch } from '../i18n/lang-switch';
 import { StallStore } from '../state/stall-store';
 import { StallScreen } from './stall-screen';
+import { UpdateBanner } from '../update/update-banner';
 
 /**
  * The stall id in a link like `?stall=drinks`, or null (customer screen). The stall app is a
@@ -19,7 +20,7 @@ export function stallIdFromSearch(search: string): string | null {
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [StallScreen, LangSwitch],
+  imports: [StallScreen, LangSwitch, UpdateBanner],
   template: `
     <header class="top">
       <div class="top__brand">
@@ -34,6 +35,7 @@ export function stallIdFromSearch(search: string): string | null {
       </div>
       <app-lang-switch />
     </header>
+    <app-update-banner />
     <main class="main">
       <app-stall-screen />
     </main>
