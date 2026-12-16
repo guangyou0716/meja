@@ -1,6 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import {
   formatRM,
+  isLate,
+  minutesWaiting,
   type DomainError,
   type OrderLine,
   type Ticket,
@@ -8,7 +11,11 @@ import {
 } from '@meja/domain';
 import type { UiKey } from '../i18n/catalog';
 import { I18n } from '../i18n/i18n';
+import { CLOCK } from '../state/clock';
 import { StallStore } from '../state/stall-store';
+
+/** How often the ticket ages on the stall screen are brought up to date. */
+export const AGE_REFRESH_MS = 30_000;
 
 const LABEL: Record<TicketStatus, UiKey> = {
   new: 'stall.new',
@@ -39,14 +46,25 @@ const ACTION: Partial<Record<TicketStatus, UiKey>> = {
       }
       <ol class="queue">
         @for (t of store.queue(); track t.id) {
-          <li class="card" data-testid="stall-ticket" [attr.data-status]="t.status">
+          <li
+            class="card"
+            data-testid="stall-ticket"
+            [attr.data-status]="t.status"
+            [class.card--late]="late(t)"
+          >
             <div class="card__head">
               <h2 class="card__title">{{ table(t.tableId) }}</h2>
               <span class="badge" [attr.data-status]="t.status" data-testid="stall-ticket-status">
                 {{ label(t.status) }}
               </span>
             </div>
-            <p class="muted">{{ i18n.t('stall.ordered', { time: time(t) }) }}</p>
+            <p class="muted">
+              {{ i18n.t('stall.ordered', { time: time(t) }) }} ·
+              <span data-testid="ticket-age">{{ age(t) }}</span>
+              @if (late(t)) {
+                <strong class="late" data-testid="ticket-late">{{ i18n.t('stall.late') }}</strong>
+              }
+            </p>
             <ul class="lines">
               @for (l of t.lines; track l.lineId) {
                 <li>
@@ -219,6 +237,17 @@ const ACTION: Partial<Record<TicketStatus, UiKey>> = {
       flex-direction: column;
       gap: 0.4rem;
     }
+    .card--late {
+      border-left: 0.35rem solid #b91c1c;
+    }
+    .late {
+      margin-left: 0.4rem;
+      border-radius: 999px;
+      padding: 0.05rem 0.55rem;
+      background: #fee2e2;
+      color: #991b1b;
+      white-space: nowrap;
+    }
     .card__head,
     .row {
       display: flex;
@@ -328,6 +357,24 @@ export class StallScreen {
   readonly message = signal<DomainError | null>(null);
   readonly cancelling = signal<string | null>(null);
   readonly reason = signal('');
+  private readonly clock = inject(CLOCK);
+  /** "Now" for the ticket ages: read from the injected clock, refreshed on a timer. */
+  readonly now = signal(this.clock());
+
+  constructor() {
+    // Timers in a hidden tab may be slowed down by the browser, so also refresh when it is shown.
+    const doc = inject(DOCUMENT);
+    const refresh = (): void => this.now.set(this.clock());
+    const onVisible = (): void => {
+      if (doc.visibilityState === 'visible') refresh();
+    };
+    const timer = setInterval(refresh, AGE_REFRESH_MS);
+    doc.addEventListener('visibilitychange', onVisible);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      doc.removeEventListener('visibilitychange', onVisible);
+    });
+  }
 
   stallName(): string {
     const stall = this.store.stall();
@@ -359,6 +406,16 @@ export class StallScreen {
   time(t: Ticket): string {
     const d = new Date(t.steps[0]?.at ?? '');
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  /** "Just in" for the first minute, then "Waiting N min" (since the order came in). */
+  age(t: Ticket): string {
+    const min = minutesWaiting(t, this.now());
+    return min < 1 ? this.i18n.t('stall.justIn') : this.i18n.t('stall.waiting', { min });
+  }
+
+  late(t: Ticket): boolean {
+    return isLate(t, this.now());
   }
 
   options(l: OrderLine): string {

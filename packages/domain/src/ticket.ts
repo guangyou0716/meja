@@ -179,3 +179,26 @@ export function amountsDue(tickets: readonly Ticket[]): AmountDue[] {
 function cmp(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
+
+/** A ticket still `new` or `preparing` this many minutes after the order is shown as late. */
+export const LATE_AFTER_MINUTES = 10;
+
+/**
+ * Whole minutes since the order came in (the ticket's first step), rounded down. Never negative:
+ * a device clock a little behind the one that placed the order shows 0, not "-1 min". An
+ * unreadable time also gives 0, so the screen never shows "NaN".
+ */
+export function minutesWaiting(ticket: Pick<Ticket, 'steps'>, now: string): number {
+  const from = Date.parse(ticket.steps[0]?.at ?? '');
+  const to = Date.parse(now);
+  if (Number.isNaN(from) || Number.isNaN(to) || to <= from) return 0;
+  return Math.floor((to - from) / 60_000);
+}
+
+/** Not started or still being made, `LATE_AFTER_MINUTES` or more after the order came in. */
+export function isLate(ticket: Pick<Ticket, 'status' | 'steps'>, now: string): boolean {
+  return (
+    (ticket.status === 'new' || ticket.status === 'preparing') &&
+    minutesWaiting(ticket, now) >= LATE_AFTER_MINUTES
+  );
+}

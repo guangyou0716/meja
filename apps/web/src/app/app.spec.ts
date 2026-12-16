@@ -1,6 +1,9 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { App } from './app';
+import { AGE_REFRESH_MS } from './stall/stall-screen';
 import { StallApp, stallIdFromSearch } from './stall/stall-app';
+import { CLOCK } from './state/clock';
 import { testProviders } from './state/test-utils';
 
 async function render(search = ''): Promise<{ fixture: ComponentFixture<App>; el: HTMLElement }> {
@@ -13,10 +16,11 @@ async function render(search = ''): Promise<{ fixture: ComponentFixture<App>; el
 
 /** The stall root, as main.ts starts it for `?stall=<id>`. */
 async function renderStall(
-  search: string
+  search: string,
+  providers: unknown[] = testProviders()
 ): Promise<{ fixture: ComponentFixture<StallApp>; el: HTMLElement }> {
   history.replaceState(null, '', `/${search}`);
-  TestBed.configureTestingModule({ imports: [StallApp], providers: testProviders() });
+  TestBed.configureTestingModule({ imports: [StallApp], providers: providers as never[] });
   const fixture = TestBed.createComponent(StallApp);
   await fixture.whenStable();
   return { fixture, el: fixture.nativeElement as HTMLElement };
@@ -151,6 +155,64 @@ describe('App (customer screen)', () => {
     await click(fixture, el.querySelector<HTMLElement>('[data-testid="advance"]')!);
     expect(text(el.querySelector('[data-testid="stall-ticket-status"]'))).toBe('Being made');
     expect(text(el.querySelector('[data-testid="due-row"]'))).toContain('Table 2');
+  });
+
+  it('each ticket shows how long it has waited, and is marked late from 10 min until ready', async () => {
+    // Order placed at 12:05 (testProviders' fixed clock).
+    const first = await render('?table=t2');
+    first.fixture.componentInstance.store.addToCart({ itemId: 'nasi-lemak-biasa', qty: 1 });
+    first.fixture.componentInstance.store.place();
+    TestBed.tick();
+    first.fixture.destroy();
+    TestBed.resetTestingModule();
+
+    // The stall's own clock, moved by the test; only the refresh timer is faked.
+    let now = '2026-03-02T04:05:30.000Z';
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const { fixture, el } = await renderStall('?stall=nasi-lemak', [
+        ...testProviders(),
+        { provide: CLOCK, useValue: () => now }
+      ]);
+      const card = (): HTMLElement =>
+        el.querySelector<HTMLElement>('[data-testid="stall-ticket"]')!;
+      const tick = async (to: string): Promise<void> => {
+        now = to;
+        vi.advanceTimersByTime(AGE_REFRESH_MS);
+        fixture.detectChanges();
+        await fixture.whenStable();
+      };
+      expect(text(card().querySelector('[data-testid="ticket-age"]'))).toBe('Just in');
+      expect(card().querySelector('[data-testid="ticket-late"]')).toBeNull();
+
+      // The screen is not reloaded: the timer brings the age up to date.
+      await tick('2026-03-02T04:12:00.000Z');
+      expect(text(card().querySelector('[data-testid="ticket-age"]'))).toBe('Waiting 7 min');
+      expect(card().classList).not.toContain('card--late');
+
+      await tick('2026-03-02T04:15:00.000Z');
+      expect(text(card().querySelector('[data-testid="ticket-age"]'))).toBe('Waiting 10 min');
+      expect(text(card().querySelector('[data-testid="ticket-late"]'))).toBe('Late');
+      expect(card().classList).toContain('card--late');
+
+      // Still late while being made; not once it is ready (the stall's part is done).
+      await click(fixture, el.querySelector<HTMLElement>('[data-testid="advance"]')!);
+      expect(card().querySelector('[data-testid="ticket-late"]')).not.toBeNull();
+      await click(fixture, el.querySelector<HTMLElement>('[data-testid="lang-ms"]')!);
+      expect(text(card().querySelector('[data-testid="ticket-age"]'))).toBe('Menunggu 10 minit');
+      expect(text(card().querySelector('[data-testid="ticket-late"]'))).toBe('Lewat');
+      await click(fixture, el.querySelector<HTMLElement>('[data-testid="lang-zh"]')!);
+      expect(text(card().querySelector('[data-testid="ticket-age"]'))).toBe('已等 10 分钟');
+      expect(text(card().querySelector('[data-testid="ticket-late"]'))).toBe('超时');
+      await click(fixture, el.querySelector<HTMLElement>('[data-testid="advance"]')!);
+      expect(card().getAttribute('data-status')).toBe('ready');
+      expect(card().querySelector('[data-testid="ticket-late"]')).toBeNull();
+      fixture.destroy();
+      // The refresh timer is stopped with the screen.
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('cancelling asks for a reason first and shows it', async () => {
