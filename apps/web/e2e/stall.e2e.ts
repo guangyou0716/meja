@@ -167,3 +167,51 @@ test('stall tab: each ticket shows how long it has waited and is marked late fro
   await expect(ticket.getByTestId('ticket-late')).toHaveCount(0);
   expect(errors, 'stall tab: no console errors or CSP violations').toEqual([]);
 });
+
+test('stall tab: opt-in sound/vibration rings for a ticket from another tab; screen readers hear it either way', async ({
+  page,
+  context
+}) => {
+  const stall = await context.newPage();
+  const errors = watchErrors(stall);
+  // Count vibrations instead of shaking anything (the Web Audio chime itself plays silently in CI).
+  await stall.addInitScript(() => {
+    const w = window as unknown as { buzz: unknown[] };
+    w.buzz = [];
+    Object.defineProperty(navigator, 'vibrate', {
+      configurable: true,
+      value: (pattern: unknown) => {
+        w.buzz.push(pattern);
+        return true;
+      }
+    });
+  });
+  const buzzes = (): Promise<number> =>
+    stall.evaluate(() => (window as unknown as { buzz: unknown[] }).buzz.length);
+  await stall.goto('./?stall=drinks');
+  const toggle = stall.getByTestId('alert-toggle');
+  await expect(toggle).not.toBeChecked();
+  await expect(stall.getByLabel('Sound and vibration for new tickets')).toBeVisible();
+
+  // Off: the queue and the live region update, nothing rings.
+  await orderTwoStalls(page);
+  await expect(stall.getByTestId('stall-ticket')).toHaveCount(1);
+  await expect(stall.getByTestId('stall-announce')).toHaveText('New ticket: Table 3');
+  expect(await buzzes()).toBe(0);
+
+  // On (a tap, which is what lets the browser play sound): the next order rings once.
+  await toggle.check();
+  await expectNoAxeViolations(stall, 'stall with alert option');
+  await orderTwoStalls(page);
+  await expect(stall.getByTestId('stall-ticket')).toHaveCount(2);
+  await expect.poll(buzzes).toBe(1);
+
+  // The choice is kept on this device after a reload. (Whether the browser then lets the page
+  // ring before the next tap is the browser's rule; the chime checks it, see ticket-alert.spec.ts.)
+  await stall.reload();
+  await expect(toggle).toBeChecked();
+  await orderTwoStalls(page);
+  await expect(stall.getByTestId('stall-ticket')).toHaveCount(3);
+  await expect(stall.getByTestId('stall-announce')).toHaveText('New ticket: Table 3');
+  expect(errors, 'stall tab: no console errors or CSP violations').toEqual([]);
+});
