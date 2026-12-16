@@ -1,4 +1,4 @@
-import { err, ok, type Result } from './errors';
+import { err, ok, paramNames, type Result } from './errors';
 import type { Sen } from './money';
 import type { OtherNames, Shop } from './shop';
 import { splitOrder, type Ticket } from './ticket';
@@ -91,11 +91,21 @@ export function priceLine(shop: Shop, line: CartLine, lineId: string): Result<Or
     return err('not_found', `No item "${line.itemId}".`, 'item_unknown', { id: line.itemId });
   const stall = shop.stalls.find((s) => s.id === item.stallId);
   if (!stall || !stall.open)
-    return err('unavailable', `${item.name}: the stall is closed.`, 'stall_closed', {
-      name: item.name
-    });
+    return err(
+      'unavailable',
+      `${item.name}: the stall is closed.`,
+      'stall_closed',
+      { name: item.name },
+      paramNames({ name: item.names })
+    );
   if (item.soldOut)
-    return err('unavailable', `${item.name} is sold out.`, 'sold_out', { name: item.name });
+    return err(
+      'unavailable',
+      `${item.name} is sold out.`,
+      'sold_out',
+      { name: item.name },
+      paramNames({ name: item.names })
+    );
   if (!Number.isInteger(line.qty) || line.qty < 1 || line.qty > MAX_QTY)
     return err('invalid_input', `Quantity must be 1 to ${MAX_QTY}.`, 'qty_invalid', {
       max: MAX_QTY
@@ -116,23 +126,29 @@ export function priceLine(shop: Shop, line: CartLine, lineId: string): Result<Or
         {
           name: item.name,
           group: groupId
-        }
+        },
+        paramNames({ name: item.names })
       );
   }
   const options: PickedOption[] = [];
   for (const g of item.choiceGroups) {
     const ids = picked[g.id] ?? [];
     if (new Set(ids).size !== ids.length)
-      return err('invalid_choice', `${g.name}: an option is picked twice.`, 'choice_too_many', {
-        group: g.name,
-        max: g.max
-      });
+      return err(
+        'invalid_choice',
+        `${g.name}: an option is picked twice.`,
+        'choice_too_many',
+        { group: g.name, max: g.max },
+        paramNames({ group: g.names })
+      );
     if (ids.length < g.min)
-      return err('invalid_choice', `${item.name}: choose ${g.name}.`, 'choice_missing', {
-        name: item.name,
-        group: g.name,
-        min: g.min
-      });
+      return err(
+        'invalid_choice',
+        `${item.name}: choose ${g.name}.`,
+        'choice_missing',
+        { name: item.name, group: g.name, min: g.min },
+        paramNames({ name: item.names, group: g.names })
+      );
     if (ids.length > g.max)
       return err(
         'invalid_choice',
@@ -141,14 +157,18 @@ export function priceLine(shop: Shop, line: CartLine, lineId: string): Result<Or
         {
           group: g.name,
           max: g.max
-        }
+        },
+        paramNames({ group: g.names })
       );
     const unknown = ids.find((id) => !g.options.some((o) => o.id === id));
     if (unknown !== undefined)
-      return err('invalid_choice', `${g.name} has no option "${unknown}".`, 'choice_unknown', {
-        group: g.name,
-        option: unknown
-      });
+      return err(
+        'invalid_choice',
+        `${g.name} has no option "${unknown}".`,
+        'choice_unknown',
+        { group: g.name, option: unknown },
+        paramNames({ group: g.names })
+      );
     for (const o of g.options) {
       if (ids.includes(o.id))
         options.push({

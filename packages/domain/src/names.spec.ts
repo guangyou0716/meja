@@ -123,3 +123,81 @@ describe('names are copied into the order like the main name', () => {
     );
   });
 });
+
+describe('refusals carry the shop names in other languages (I22-4e)', () => {
+  function refusal(shop: Shop, line: Parameters<typeof priceLine>[1]) {
+    const r = priceLine(shop, line, 'L1');
+    if (r.ok) throw new Error('expected a refusal');
+    return r.error;
+  }
+
+  it('sold out and stall closed: the item names', () => {
+    const shop = demoShop();
+    const soldOut: Shop = {
+      ...shop,
+      items: shop.items.map((i) => (i.id === 'milo' ? { ...i, soldOut: true } : i))
+    };
+    const e = refusal(soldOut, { itemId: 'milo', qty: 1 });
+    expect(e.key).toBe('sold_out');
+    expect(e.params).toEqual({ name: 'Milo' });
+    expect(e.paramNames).toEqual({ name: { zh: '美禄 (Milo)' } });
+    expect(e.message).toBe('Milo is sold out.');
+
+    const closed: Shop = { ...shop, stalls: shop.stalls.map((s) => ({ ...s, open: false })) };
+    expect(refusal(closed, { itemId: 'ckt-biasa', qty: 1 }).paramNames).toEqual({
+      name: { zh: '炒粿条 (Char kuey teow)' }
+    });
+  });
+
+  it('choice refusals: the item and choice group names', () => {
+    const shop = demoShop();
+    const missing = refusal(shop, { itemId: 'ckt-biasa', qty: 1, choices: { size: ['biasa'] } });
+    expect(missing.key).toBe('choice_missing');
+    expect(missing.paramNames).toEqual({
+      name: { zh: '炒粿条 (Char kuey teow)' },
+      group: { ms: 'Pedas', zh: '辣度' }
+    });
+
+    const twice = refusal(shop, {
+      itemId: 'ckt-biasa',
+      qty: 1,
+      choices: { spicy: ['pedas', 'pedas'], size: ['biasa'] }
+    });
+    expect(twice.key).toBe('choice_too_many');
+    expect(twice.paramNames).toEqual({ group: { ms: 'Pedas', zh: '辣度' } });
+
+    const tooMany = refusal(shop, {
+      itemId: 'ckt-biasa',
+      qty: 1,
+      choices: { spicy: ['pedas', 'sikit'], size: ['biasa'] }
+    });
+    expect(tooMany.key).toBe('choice_too_many');
+    expect(tooMany.paramNames).toEqual({ group: { ms: 'Pedas', zh: '辣度' } });
+
+    const unknown = refusal(shop, {
+      itemId: 'ckt-biasa',
+      qty: 1,
+      choices: { spicy: ['nope'], size: ['biasa'] }
+    });
+    expect(unknown.key).toBe('choice_unknown');
+    expect(unknown.paramNames).toEqual({ group: { ms: 'Pedas', zh: '辣度' } });
+
+    const noGroup = refusal(shop, { itemId: 'milo', qty: 1, choices: { nope: ['a'] } });
+    expect(noGroup.key).toBe('choice_group_unknown');
+    // The unknown group id itself is not a shop name, so only the item is translated.
+    expect(noGroup.paramNames).toEqual({ name: { zh: '美禄 (Milo)' } });
+  });
+
+  it('a shop without translations gives no name translations; other refusals have none', () => {
+    const plain = JSON.parse(
+      JSON.stringify(demoShop(), (key, value: unknown) => (key === 'names' ? undefined : value))
+    ) as Shop;
+    const soldOut: Shop = {
+      ...plain,
+      items: plain.items.map((i) => (i.id === 'milo' ? { ...i, soldOut: true } : i))
+    };
+    expect(refusal(soldOut, { itemId: 'milo', qty: 1 }).paramNames).toEqual({});
+    expect(refusal(demoShop(), { itemId: 'milo', qty: 0 }).paramNames).toEqual({});
+    expect(refusal(demoShop(), { itemId: 'nope', qty: 1 }).paramNames).toEqual({});
+  });
+});

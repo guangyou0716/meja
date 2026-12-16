@@ -40,18 +40,42 @@ export type MessageKey =
 
 export type MessageParams = Readonly<Record<string, string | number>>;
 
+/**
+ * The shop's own translations of the name params of a message, by param: e.g. `{ name: { zh:
+ * '美禄 (Milo)' } }` for `params.name === 'Milo'`. A UI shows `params[p]` when a language is
+ * missing, so only names that have translations are listed.
+ */
+export type ParamNames = Readonly<Record<string, Readonly<Partial<Record<string, string>>>>>;
+
 export class DomainError extends Error {
   readonly code: DomainErrorCode;
   readonly key: MessageKey;
   readonly params: MessageParams;
+  readonly paramNames: ParamNames;
 
-  constructor(code: DomainErrorCode, message: string, key: MessageKey, params: MessageParams = {}) {
+  constructor(
+    code: DomainErrorCode,
+    message: string,
+    key: MessageKey,
+    params: MessageParams = {},
+    paramNames: ParamNames = {}
+  ) {
     super(message);
     this.name = 'DomainError';
     this.code = code;
     this.key = key;
     this.params = params;
+    this.paramNames = paramNames;
   }
+}
+
+/** Builds `ParamNames` from params whose thing may have no translations (those are left out). */
+export function paramNames(
+  byParam: Readonly<Record<string, Readonly<Partial<Record<string, string>>> | undefined>>
+): ParamNames {
+  const out: Record<string, Readonly<Partial<Record<string, string>>>> = {};
+  for (const [param, names] of Object.entries(byParam)) if (names) out[param] = names;
+  return out;
 }
 
 export type Result<T> =
@@ -65,7 +89,8 @@ export function err<T = never>(
   code: DomainErrorCode,
   message: string,
   key: MessageKey,
-  params: MessageParams = {}
+  params: MessageParams = {},
+  names: ParamNames = {}
 ): Result<T> {
-  return { ok: false, error: new DomainError(code, message, key, params) };
+  return { ok: false, error: new DomainError(code, message, key, params, names) };
 }

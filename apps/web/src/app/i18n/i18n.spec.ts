@@ -10,7 +10,7 @@ import {
   type Result
 } from '@meja/domain';
 import { domainMs, domainZh, en, LOCALES, ms, zh, type UiKey } from './catalog';
-import { fill, I18n, LOCALE_KEY, pickLocale } from './i18n';
+import { fill, I18n, LOCALE_KEY, localParams, pickLocale } from './i18n';
 
 const placeholders = (s: string): string[] =>
   [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!).sort();
@@ -132,8 +132,11 @@ describe('catalogs', () => {
     const errors = realErrors();
     expect(new Set(errors.map((e) => e.key)).size).toBe(errors.length);
     for (const e of errors) {
-      for (const cat of [domainMs, domainZh]) {
-        const out = fill(cat[e.key], e.params);
+      for (const [cat, locale] of [
+        [domainMs, 'ms'],
+        [domainZh, 'zh']
+      ] as const) {
+        const out = fill(cat[e.key], localParams(e, locale));
         expect(out, `${e.key}: ${out}`).not.toMatch(/\{\w+\}/);
       }
     }
@@ -170,7 +173,37 @@ describe('I18n service', () => {
     i18n.set('ms');
     expect(i18n.error(e)).toBe('Milo sudah habis.');
     i18n.set('zh');
-    expect(i18n.error(e)).toBe('Milo 已售完。');
+    // The shop's Chinese name for the item, not the main name.
+    expect(i18n.error(e)).toBe('美禄 (Milo) 已售完。');
+  });
+
+  it('domain errors: item and choice names inside refusals follow the language', () => {
+    const i18n = TestBed.inject(I18n);
+    const missing = errorOf(
+      priceLine(demoShop(), { itemId: 'ckt-biasa', qty: 1, choices: { size: ['biasa'] } }, 'x')
+    );
+    expect(i18n.error(missing)).toBe('Char kuey teow: choose Spicy.');
+    i18n.set('ms');
+    expect(i18n.error(missing)).toBe('Char kuey teow: pilih Pedas.');
+    i18n.set('zh');
+    expect(i18n.error(missing)).toBe('炒粿条 (Char kuey teow)：请选择“辣度”。');
+
+    const unknown = errorOf(
+      priceLine(demoShop(), { itemId: 'ckt-biasa', qty: 1, choices: { spicy: ['nope'] } }, 'x')
+    );
+    expect(i18n.error(unknown)).toBe('“辣度”没有这个选项。');
+  });
+
+  it('localParams: only name params change; numbers and missing translations stay', () => {
+    const e = {
+      params: { name: 'Milo', group: 'Sugar', max: 2 },
+      paramNames: { name: { zh: '美禄' } }
+    };
+    expect(localParams(e, 'zh')).toEqual({ name: '美禄', group: 'Sugar', max: 2 });
+    expect(localParams(e, 'ms')).toEqual({ name: 'Milo', group: 'Sugar', max: 2 });
+    expect(localParams({ params: { max: 2 }, paramNames: { max: { zh: '二' } } }, 'zh')).toEqual({
+      max: 2
+    });
   });
 
   it('shop names, table labels and option lists follow the language, with fallbacks', () => {
