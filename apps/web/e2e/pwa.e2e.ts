@@ -1,4 +1,4 @@
-import { expect, orderTwoStalls, test } from './fixtures';
+import { expect, orderTwoStalls, test, waitForAppSaved } from './fixtures';
 
 // Installable + offline (production build with the Angular service worker). The demo keeps its
 // data in localStorage, so once the app itself is saved on the device it works with no network:
@@ -56,36 +56,8 @@ test('offline: after one visit the customer and stall screens open and work with
 }) => {
   await page.goto('./?table=t3');
   await page.getByTestId('stall').first().waitFor();
-  // Wait until the service worker controls the page and has saved every file of the app (the
-  // list is its own ngsw.json), as a phone or stall tablet would after its first visit.
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-    if (!navigator.serviceWorker.controller) {
-      await new Promise((ok) =>
-        navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true })
-      );
-    }
-  });
-  const files = await page.evaluate(async () => {
-    const ngsw = (await (await fetch('ngsw.json')).json()) as {
-      assetGroups: { urls: string[] }[];
-    };
-    return ngsw.assetGroups.flatMap((g) => g.urls);
-  });
+  const files = await waitForAppSaved(page);
   expect(files).toEqual(expect.arrayContaining(['/index.html', '/manifest.webmanifest']));
-  await expect
-    .poll(
-      () =>
-        page.evaluate(
-          async (urls) =>
-            (
-              await Promise.all(urls.map((u) => caches.match(new URL(u, location.href).href)))
-            ).filter((r) => !r).length,
-          files
-        ),
-      { message: 'app files not yet saved by the service worker', timeout: 15_000 }
-    )
-    .toBe(0);
 
   await context.setOffline(true);
   // Order from the phone with no network...

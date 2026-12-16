@@ -2,6 +2,13 @@
 // dist/web/browser plus every header listed for "/*" in public/_headers (CSP included), so the
 // browser tests run under the same Content-Security-Policy as the live demo.
 // Usage: node e2e/serve.mjs <port>
+//
+// Test-only "next build": a browser context that carries the cookie `meja-e2e-build=next` gets a
+// slightly different index.html plus an ngsw.json whose hash matches it, i.e. what a phone sees
+// after the demo is redeployed. Its service worker then downloads a real new version, so the
+// update bar can be tested end to end without any test hook in the app. Other contexts (the other
+// tests run in parallel against this same server) keep seeing the unchanged build.
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
@@ -28,6 +35,22 @@ const types = {
   '.png': 'image/png'
 };
 
+const NEXT_BUILD_MARK = '\n<!-- meja e2e: next build -->\n';
+
+/** The changed files of the "next build", or null for a request of the normal build. */
+async function nextBuild(req, path) {
+  if (!/(?:^|;\s*)meja-e2e-build=next(?:;|$)/.test(req.headers.cookie ?? '')) return null;
+  if (path !== '/index.html' && path !== '/ngsw.json') return null;
+  const index = Buffer.concat([
+    await readFile(join(root, 'index.html')),
+    Buffer.from(NEXT_BUILD_MARK)
+  ]);
+  if (path === '/index.html') return index;
+  const ngsw = JSON.parse(await readFile(join(root, 'ngsw.json'), 'utf8'));
+  ngsw.hashTable['/index.html'] = createHash('sha1').update(index).digest('hex');
+  return Buffer.from(JSON.stringify(ngsw));
+}
+
 createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
   let path = decodeURIComponent(url.pathname);
@@ -45,7 +68,7 @@ createServer(async (req, res) => {
     return;
   }
   try {
-    const body = await readFile(file);
+    const body = (await nextBuild(req, path)) ?? (await readFile(file));
     res.writeHead(200, {
       ...headers,
       'content-type': types[extname(file)] ?? 'application/octet-stream'
