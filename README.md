@@ -7,9 +7,10 @@ nasi lemak stall makes the nasi lemak — and each stall sees what each table ow
 Status: increment 2 — the domain rules in plain TypeScript, and the **Angular customer screen** (pick or scan the table,
 browse the menu by stall, choose options, place, follow each stall's part). The **stall screen** (`?stall=drinks`,
 `?stall=nasi-lemak`, `?stall=ckt`) shows a stall's queue, moves a ticket one step per tap (new, being made, ready,
-served), cancels a new ticket with a reason the table sees, and lists what each table owes. There is no server yet:
-the customer and stall screens are tabs of one browser and share its saved data (a change in one tab shows in the other
-without a reload).
+served), cancels a new ticket with a reason the table sees, and lists what each table owes. In the demo there is no
+server: the customer and stall screens are tabs of one browser and share its saved data (a change in one tab shows in
+the other without a reload). A first **NestJS + PostgreSQL API** (`apps/api`) runs the same rules for many devices; the
+screens are not connected to it yet.
 Synthetic demo data only (a made-up kopitiam with made-up prices). **No payments**: the app shows amounts, it never
 charges or collects money.
 
@@ -102,7 +103,43 @@ connection must not order everything twice.
   (320/360 px, in English, Malay and Chinese) `e2e/narrow.e2e.ts` walks every customer screen and every stall screen state (empty, ticket, ready,
   owed + done, cancel form with error, sold out) and fails on sideways scroll, anything past the screen edge, clipped
   text, or a control under 44 px (a radio or checkbox counts its label).
-- Next: a NestJS API with PostgreSQL (orders and stall screens across devices), then shop setup screens.
+- `apps/api` (first slice): NestJS 12 + PostgreSQL 17 through `pg` (see below). The web app does not call it yet.
+- Next: the web app on the API (customer phone and stall screen on different devices), stall sign-in, then shop setup
+  screens.
+
+## API (`apps/api`, first slice)
+
+The same domain functions as the browser, behind HTTP, with PostgreSQL as the shared record, so a customer's phone and a
+stall's tablet see the same orders. No sign-in yet (next slice), so it is not deployed anywhere.
+
+| Method + path                                     | What                                                                                |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `GET /api/health`                                 | 200 when the database answers, else 503                                             |
+| `GET /api/shop`                                   | stalls, menu (with sold-out marks), tables                                          |
+| `POST /api/orders`                                | `{ clientKey, tableId, lines }`: 201 new order + its tickets                        |
+| `GET /api/orders/:clientKey`                      | the phone's own order + tickets (status); a later diner at the table cannot list it |
+| `GET /api/stalls/:stallId/queue`                  | a stall's open queue + what each table owes it                                      |
+| `POST /api/stalls/:stallId/tickets/:id/advance`   | `{ to: "preparing" \| "ready" \| "served" }`, one step at a time                    |
+| `POST /api/stalls/:stallId/tickets/:id/cancel`    | `{ reason }`, only a new ticket                                                     |
+| `PUT /api/stalls/:stallId/items/:itemId/sold-out` | `{ soldOut: true \| false }`, only the stall's own items                            |
+
+- **Safe retries:** the phone's `clientKey` is UNIQUE in the database. The same key and cart again returns the first
+  order (200, `replay: true`); the same key with another cart is a 409. Six identical requests at once store one order
+  (tested).
+- **Two taps, one step:** a ticket change locks its row (`SELECT … FOR UPDATE`) and applies the domain step, so two
+  simultaneous "Start making" taps give one 200 and one 409.
+- **Errors:** a malformed body is a 400 with a plain message; a rule refusal returns the domain error
+  `{ code, key, message, params, paramNames }` (422 / 404 / 409), which the web app's catalogs can show in EN/BM/中文.
+  A stall cannot see or change another stall's tickets or items (404). Until stall sign-in lands, anyone who can reach
+  the API can act as a stall: do not expose it publicly.
+- **Storage:** `orders` and `tickets` keep the domain objects as `jsonb` next to the columns that are filtered on
+  (`client_key`, `stall_id`, `status`); `sold_out` holds the marks. Migrations are SQL in
+  `src/migrations.ts`, applied at start-up under an advisory lock (safe with several API processes).
+- **Tests** (`apps/api/test/api.spec.ts`, Vitest + real HTTP + real PostgreSQL): placing and splitting, retries and a
+  concurrent retry storm, sold out with translatable names, step order and simultaneous taps, cancel rules, bad bodies,
+  and two API processes on one database. CI runs them against a `postgres:17` service.
+- Decorators without `emitDecoratorMetadata`: every injection names its token (`@Inject(Store)`), so Vitest and
+  esbuild need no type metadata. `npm run build` bundles the API with the domain source into `dist/main.js`.
 
 ## Run
 
@@ -113,7 +150,14 @@ npm start --workspace @meja/web   # http://localhost:4200/?table=t3
 
 # browser tests (after npm run build; first time: npx playwright install chromium)
 npm run e2e --workspace @meja/web
+
+# API: needs a PostgreSQL 17 database (any local one; example URL, no real credentials)
+DATABASE_URL=postgres://meja:meja@localhost:5432/meja PORT=3000 npm start --workspace @meja/api
+# API tests: a database used ONLY for tests (its tables are dropped); skipped when unset
+MEJA_TEST_DATABASE_URL=postgres://meja:meja@localhost:5432/meja_test npm test --workspace @meja/api
 ```
+
+`MEJA_CORS_ORIGINS=http://localhost:4200` lets the Angular dev server call the API from the browser.
 
 ## Demo deploy
 

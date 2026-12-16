@@ -20,6 +20,23 @@ jobs:
     strategy:
       matrix:
         node: [22, 24]
+    # PostgreSQL for the API tests (apps/api/test); a throwaway database, no real data.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: meja
+          POSTGRES_PASSWORD: meja-ci-only
+          POSTGRES_DB: meja_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U meja -d meja_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      MEJA_TEST_DATABASE_URL: postgres://meja:meja-ci-only@localhost:5432/meja_test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
