@@ -4,13 +4,13 @@
 phone, and the order is split so that **each stall gets only its own part** — the drinks counter makes the kopi, the
 nasi lemak stall makes the nasi lemak — and each stall sees what each table owes it. ("Meja" is Malay for "table".)
 
-Status: increment 2 — the domain rules in plain TypeScript, and the **Angular customer screen** (pick or scan the table,
-browse the menu by stall, choose options, place, follow each stall's part). The **stall screen** (`?stall=drinks`,
-`?stall=nasi-lemak`, `?stall=ckt`) shows a stall's queue, moves a ticket one step per tap (new, being made, ready,
-served), cancels a new ticket with a reason the table sees, and lists what each table owes. In the demo there is no
-server: the customer and stall screens are tabs of one browser and share its saved data (a change in one tab shows in
-the other without a reload). A first **NestJS + PostgreSQL API** (`apps/api`) runs the same rules for many devices; the
-screens are not connected to it yet.
+Status: browser-only MVP plus a first API. The domain rules in plain TypeScript; the **Angular customer screen** (pick
+or scan the table, browse the menu by stall, choose options, place, follow each stall's part); the **stall screen**
+(`?stall=drinks`, `?stall=nasi-lemak`, `?stall=ckt`: a stall's queue, one step per tap (new, being made, ready,
+served), cancel a new ticket with a reason the table sees, sold-out toggle, what each table owes); EN / BM / 中文; and
+an **installable app that works offline**. In the demo there is no server: the customer and stall screens are tabs of
+one browser and share its saved data (a change in one tab shows in the other without a reload). A first **NestJS +
+PostgreSQL API** (`apps/api`) runs the same rules for many devices; the screens are not connected to it yet.
 Synthetic demo data only (a made-up kopitiam with made-up prices). **No payments**: the app shows amounts, it never
 charges or collects money.
 
@@ -67,6 +67,23 @@ connection must not order everything twice.
   Contoh are the same in Malay). The names are copied into each order line and ticket, so one order reads "1 × Char kuey
   teow (Not spicy, Regular)" on the customer's English phone and "1 × 炒粿条 (Char kuey teow) (不辣、普通)" on a stall
   screen set to 中文 (checked by an e2e test).
+
+## Install and offline
+
+- The production build is a **Progressive Web App**: `manifest.webmanifest` (name, colours, start page, 192/512 px icons
+  and a maskable icon drawn from `favicon.svg` by `apps/web/scripts/make-icons.mjs`, and shortcuts to the three stall
+  screens), so phones and stall tablets can add it to the home screen and open it full screen.
+- The **Angular service worker** (`@angular/service-worker`, `ngsw-config.json`) saves every file of the app on the
+  first visit. After that the customer and stall screens open and work with no network — the demo keeps its orders in
+  `localStorage`, so a stall tablet keeps its queue when the shop's Wi-Fi drops. It is registered only once the first
+  screen has settled, and not at all in development.
+- **Updates**: a new version is downloaded in the background; a bar then says "A new version of meja is ready" with
+  **Reload** (in the chosen language; it sits in a live region so screen readers announce it). If the saved copy can no
+  longer be used, the bar asks for a reload instead. Nothing is lost on reload: the cart and orders are in
+  `localStorage`, not in the page.
+- `e2e/pwa.e2e.ts` checks the manifest and that each icon loads at its stated size, then visits once, waits until the
+  service worker has saved every file listed in its `ngsw.json`, goes offline, places an order and opens a stall screen
+  it never opened before. (With service workers blocked the same test fails at the first offline page load.)
 
 ## Rules (`packages/domain`)
 
