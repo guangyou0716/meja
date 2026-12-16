@@ -56,8 +56,9 @@ connection must not order everything twice.
 - Typed catalogs in `apps/web/src/app/i18n/catalog.ts`: English is the source and Malay/Chinese are
   `Record<UiKey, string>`, so a missing translation does not compile. The domain gives every refusal a stable key and
   parameters; Malay and Chinese have one message per domain key (again checked by the compiler), English shows the
-  domain's own message. On-screen messages are kept as keys / domain errors, not strings, so a message already shown
-  changes language with the switch.
+  domain's own message. Shop names inside a refusal (item, choice group) come with the shop's translations
+  (`paramNames`), so a sold-out line reads "炒粿条 (Char kuey teow) 已售完。" in Chinese. On-screen messages are
+  kept as keys / domain errors, not strings, so a message already shown changes language with the switch.
 - Unit tests check same placeholders in every language, no English left in Malay/Chinese, and that every real domain
   refusal reads fully in both.
 - **Shop names in every language**: stalls, items, choice groups, options and tables can carry the shop's own Malay

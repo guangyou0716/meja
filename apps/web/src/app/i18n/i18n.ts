@@ -33,6 +33,16 @@ export function fill(template: string, params: Params = {}): string {
   );
 }
 
+/** A domain error's params with its name params in `locale` (missing translation: as given). */
+export function localParams(e: Pick<DomainError, 'params' | 'paramNames'>, locale: Locale): Params {
+  const out: Record<string, string | number> = { ...e.params };
+  for (const [param, names] of Object.entries(e.paramNames)) {
+    const value = out[param];
+    if (typeof value === 'string') out[param] = localName({ name: value, names }, locale);
+  }
+  return out;
+}
+
 /**
  * First visit: the browser's language (ms / zh, else English). Later: the saved choice. A saved
  * value that is not one of the app's languages is ignored.
@@ -98,11 +108,14 @@ export class I18n {
       .join(this.locale() === 'zh' ? '、' : ', ');
   }
 
-  /** A domain error in the chosen language (English: the domain's own message). */
+  /**
+   * A domain error in the chosen language (English: the domain's own message). Shop names inside
+   * it (item, choice) use the shop's translation when there is one: "美禄 (Milo) 已售完。".
+   */
   error(e: DomainError): string {
     const locale = this.locale();
     if (locale === 'en') return e.message;
-    return fill((locale === 'ms' ? domainMs : domainZh)[e.key], e.params);
+    return fill((locale === 'ms' ? domainMs : domainZh)[e.key], localParams(e, locale));
   }
 
   private read(): string | null {

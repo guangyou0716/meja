@@ -82,3 +82,30 @@ test.describe('first visit on a Malay phone', () => {
     await expect(page.getByTestId('lang-ms')).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+test('refusal in the cart names the item in the chosen language (I22-4e)', async ({
+  page,
+  context
+}) => {
+  await page.goto('./?table=t3');
+  await page.getByTestId('item-ckt-biasa').getByRole('button').click();
+  await page.getByTestId('add-to-order').click();
+  await page.getByTestId('cartbar').click();
+  await page.getByTestId('lang-zh').click();
+  await expect(page.getByTestId('cart-line')).toContainText('炒粿条 (Char kuey teow)');
+
+  // The stall runs out while the line is still in the customer's cart.
+  const stall = await context.newPage();
+  await stall.goto('./?stall=ckt');
+  await stall.getByTestId('lang-en').click();
+  await stall.getByTestId('sold-out-toggle').filter({ hasText: 'Char kuey teow:' }).click();
+
+  const refusal = page.getByTestId('line-error');
+  await expect(refusal).toHaveText('炒粿条 (Char kuey teow) 已售完。');
+  await page.getByTestId('lang-ms').click();
+  // No Malay name in the shop data: the main name is used.
+  await expect(refusal).toHaveText('Char kuey teow sudah habis.');
+  await page.getByTestId('lang-en').click();
+  await expect(refusal).toHaveText('Char kuey teow is sold out.');
+  await expectNoAxeViolations(page, 'cart refusal');
+});
