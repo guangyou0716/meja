@@ -1,11 +1,5 @@
-import type { BrowserContext, Page } from '@playwright/test';
-import {
-  expect,
-  expectNoAxeViolations,
-  expectNoSidewaysScroll,
-  orderTwoStalls,
-  test
-} from './fixtures';
+import type { BrowserContext } from '@playwright/test';
+import { expect, expectFits, expectNoAxeViolations, orderTwoStalls, test } from './fixtures';
 
 /**
  * Small phones (320 / 360 px CSS width, e.g. iPhone SE 1st gen, many budget Androids) on the
@@ -13,62 +7,6 @@ import {
  * screen must fit: nothing past the screen edge, no clipped text, every control at least 44 px
  * tall (the project's tap-target rule; WCAG 2.2 AA asks for 24 px).
  */
-
-interface LayoutProblem {
-  what: string;
-  el: string;
-}
-
-async function layoutProblems(page: Page): Promise<LayoutProblem[]> {
-  return page.evaluate(() => {
-    const problems: { what: string; el: string }[] = [];
-    const vw = document.documentElement.clientWidth;
-    const describe = (el: Element): string => {
-      const id = el.getAttribute('data-testid');
-      const text = (el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
-      return `${el.tagName.toLowerCase()}${id ? `[${id}]` : ''} "${text}"`;
-    };
-    const hidden = (el: Element): boolean =>
-      el.closest('.visually-hidden') !== null || !el.checkVisibility();
-    for (const el of Array.from(document.body.querySelectorAll('*'))) {
-      if (hidden(el)) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width === 0 && r.height === 0) continue;
-      if (r.right > vw + 0.5 || r.left < -0.5)
-        problems.push({ what: 'past the edge', el: describe(el) });
-      const s = getComputedStyle(el);
-      const clips = s.overflowX !== 'visible' || s.textOverflow === 'ellipsis';
-      if (
-        clips &&
-        el.scrollWidth > el.clientWidth + 1 &&
-        el.tagName !== 'HTML' &&
-        el.tagName !== 'BODY'
-      )
-        problems.push({ what: 'text clipped', el: describe(el) });
-    }
-    for (const el of Array.from(
-      document.body.querySelectorAll('button, a[href], input, select, textarea')
-    )) {
-      if (hidden(el)) continue;
-      // A radio or checkbox is tapped through its label, so the label is the target.
-      const box =
-        el instanceof HTMLInputElement && (el.type === 'radio' || el.type === 'checkbox')
-          ? (el.labels?.[0] ?? el)
-          : el;
-      const r = box.getBoundingClientRect();
-      if (r.height < 44 - 0.5)
-        problems.push({ what: `tap target ${Math.round(r.height)} px tall`, el: describe(el) });
-      if (r.width < 44 - 0.5)
-        problems.push({ what: `tap target ${Math.round(r.width)} px wide`, el: describe(el) });
-    }
-    return problems;
-  });
-}
-
-async function expectFits(page: Page, label: string): Promise<void> {
-  await expectNoSidewaysScroll(page);
-  expect(await layoutProblems(page), `layout problems on ${label}`).toEqual([]);
-}
 
 /** Every width in every language: Malay is the longest text, Chinese the widest glyphs. */
 const CASES = [320, 360].flatMap((w) => (['en', 'ms', 'zh'] as const).map((l) => [w, l] as const));

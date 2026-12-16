@@ -84,6 +84,16 @@ connection must not order everything twice.
 - `e2e/pwa.e2e.ts` checks the manifest and that each icon loads at its stated size, then visits once, waits until the
   service worker has saved every file listed in its `ngsw.json`, goes offline, places an order and opens a stall screen
   it never opened before. (With service workers blocked the same test fails at the first offline page load.)
+- `e2e/update.e2e.ts` tests the update bar end to end with the real service worker and no test hook in the app: after
+  the app is saved, the test server hands that browser (and only that one, by a cookie) a "next build" — a changed
+  `index.html` plus an `ngsw.json` with its hash — as a phone would see after a redeploy. The bar appears, is announced
+  in a live region, passes axe, fits at 320/360 px in English, Malay and Chinese with a 44 px Reload, and Reload opens
+  the new build with the table kept. (If the served hash does not match the file, the download fails and the test
+  fails.)
+
+| Update bar after a redeploy        |
+| ---------------------------------- |
+| ![Update bar](docs/update-bar.png) |
 
 ## Rules (`packages/domain`)
 
