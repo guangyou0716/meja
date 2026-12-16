@@ -10,13 +10,13 @@
   },
   "private": true,
   "dependencies": {
-    "@angular/common": "^22.3.0",
+    "@angular/common": "^22.3.3",
     "@angular/compiler": "^22.3.0",
     "@angular/core": "^22.3.0",
-    "@angular/forms": "^22.3.0",
+    "@angular/forms": "^22.3.3",
     "@angular/platform-browser": "^22.3.0",
-    "@angular/router": "^22.3.0",
-    "@angular/service-worker": "^22.3.2",
+    "@angular/router": "^22.3.3",
+    "@angular/service-worker": "^22.3.3",
     "@meja/domain": "0.0.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
@@ -24,11 +24,11 @@
   "devDependencies": {
     "@angular/build": "^22.3.1",
     "@angular/cli": "^22.3.1",
-    "@angular/compiler-cli": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.3",
     "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^24.19.4",
-    "jsdom": "^31.0.0",
+    "jsdom": "^31.2.0",
     "typescript": "~6.0.2",
     "vitest": "^5.0.0"
   }
