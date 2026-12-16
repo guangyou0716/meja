@@ -5,6 +5,9 @@ import {
   advanceTicket,
   amountsDue,
   cancelTicket,
+  isLate,
+  LATE_AFTER_MINUTES,
+  minutesWaiting,
   stallQueue,
   updateTicket,
   type Ticket
@@ -178,5 +181,42 @@ describe('queues and amounts', () => {
       { stallId: 'ckt', tableId: 't1', due: 0, pending: 900 },
       { stallId: 'drinks', tableId: 't1', due: 200, pending: 0 }
     ]);
+  });
+});
+
+describe('how long a ticket has waited', () => {
+  const ticket = (status: Ticket['status'], placed = at('12:00')) => ({
+    status,
+    steps: [{ status: 'new' as const, at: placed }]
+  });
+
+  it('counts whole minutes since the order, rounded down', () => {
+    expect(minutesWaiting(ticket('new'), at('12:00'))).toBe(0);
+    expect(minutesWaiting(ticket('new'), '2026-12-10T12:00:59+08:00')).toBe(0);
+    expect(minutesWaiting(ticket('new'), at('12:01'))).toBe(1);
+    expect(minutesWaiting(ticket('new'), '2026-12-10T12:09:59.999+08:00')).toBe(9);
+    expect(minutesWaiting(ticket('new'), at('13:30'))).toBe(90);
+  });
+
+  it('compares instants, not clock text, across zones', () => {
+    // 12:00 in Kuala Lumpur is 04:00 UTC.
+    expect(minutesWaiting(ticket('new'), '2026-12-10T04:07:00Z')).toBe(7);
+  });
+
+  it('is never negative and never NaN', () => {
+    expect(minutesWaiting(ticket('new'), at('11:58'))).toBe(0);
+    expect(minutesWaiting(ticket('new', 'not a time'), at('12:30'))).toBe(0);
+    expect(minutesWaiting(ticket('new'), 'later')).toBe(0);
+    expect(minutesWaiting({ steps: [] }, at('12:30'))).toBe(0);
+  });
+
+  it('is late from LATE_AFTER_MINUTES while new or being made, never once ready or done', () => {
+    expect(LATE_AFTER_MINUTES).toBe(10);
+    expect(isLate(ticket('new'), '2026-12-10T12:09:59+08:00')).toBe(false);
+    expect(isLate(ticket('new'), at('12:10'))).toBe(true);
+    expect(isLate(ticket('preparing'), at('12:25'))).toBe(true);
+    for (const s of ['ready', 'served', 'cancelled'] as const) {
+      expect(isLate(ticket(s), at('12:25'))).toBe(false);
+    }
   });
 });

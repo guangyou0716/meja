@@ -131,3 +131,39 @@ test('stall tab: marking an item sold out shows "Sold out" on the open customer 
   await expectNoSidewaysScroll(stall);
   expect(errors, 'stall tab: no console errors or CSP violations').toEqual([]);
 });
+
+test('stall tab: each ticket shows how long it has waited and is marked late from 10 min (fake clock)', async ({
+  page,
+  context
+}) => {
+  // The browser's clock is faked, so this does not depend on real time passing.
+  await context.clock.install({ time: new Date('2026-03-02T12:00:00+08:00') });
+  await orderTwoStalls(page);
+
+  const stall = await context.newPage();
+  const errors = watchErrors(stall);
+  await stall.goto('./?stall=drinks');
+  const ticket = stall.getByTestId('stall-ticket');
+  await expect(ticket.getByTestId('ticket-age')).toHaveText('Just in');
+  await expect(ticket.getByTestId('ticket-late')).toHaveCount(0);
+
+  // No reload: the screen's own timer brings the age up to date.
+  await context.clock.fastForward('07:00');
+  await expect(ticket.getByTestId('ticket-age')).toHaveText('Waiting 7 min');
+  await expect(ticket.getByTestId('ticket-late')).toHaveCount(0);
+
+  await context.clock.fastForward('03:00');
+  await expect(ticket.getByTestId('ticket-age')).toHaveText('Waiting 10 min');
+  await expect(ticket.getByTestId('ticket-late')).toHaveText('Late');
+  await expectNoAxeViolations(stall, 'late ticket');
+  await stall.setViewportSize({ width: 320, height: 700 });
+  await expectNoSidewaysScroll(stall);
+
+  // Being made is still late; ready is not (the stall's part is done).
+  await stall.getByTestId('advance').click();
+  await expect(ticket.getByTestId('ticket-late')).toHaveText('Late');
+  await stall.getByTestId('advance').click();
+  await expect(ticket).toHaveAttribute('data-status', 'ready');
+  await expect(ticket.getByTestId('ticket-late')).toHaveCount(0);
+  expect(errors, 'stall tab: no console errors or CSP violations').toEqual([]);
+});

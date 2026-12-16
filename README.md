@@ -51,6 +51,11 @@ connection must not order everything twice.
 | ------------------------------------ | ---------------------------------------- | -------------------------------------- |
 | ![Stall queue](docs/stall-queue.png) | ![Menu in BM](docs/customer-menu-ms.png) | ![Stall in Chinese](docs/stall-zh.png) |
 
+- **Ticket age**: each open ticket shows how long ago the order came in ("Just in", then "Waiting 7 min"), refreshed
+  every 30 s and when the tab is shown again. A ticket still new or being made 10 minutes after the order is marked
+  **Late** (a word and a red edge, not colour alone); a ready ticket is not. Times come from an injected clock
+  (`CLOCK`), so the unit tests move time by hand and the browser test uses Playwright's fake clock — no test waits for
+  real minutes.
 - **EN · BM · 中文** switch in the header of both screens (`aria-pressed`, each button has its own `lang`). The choice is
   saved in `localStorage` (`meja.locale`); a first visit follows the browser language. `<html lang>` (`en`, `ms`,
   `zh-Hans`) and the page title follow the switch.
