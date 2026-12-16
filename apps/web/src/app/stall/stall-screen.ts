@@ -1,5 +1,14 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  signal,
+  untracked
+} from '@angular/core';
 import {
   formatRM,
   isLate,
@@ -13,6 +22,7 @@ import type { UiKey } from '../i18n/catalog';
 import { I18n } from '../i18n/i18n';
 import { CLOCK } from '../state/clock';
 import { StallStore } from '../state/stall-store';
+import { arrivedTickets, CHIME, loadAlertOn, saveAlertOn } from './ticket-alert';
 
 /** How often the ticket ages on the stall screen are brought up to date. */
 export const AGE_REFRESH_MS = 30_000;
@@ -41,6 +51,18 @@ const ACTION: Partial<Record<TicketStatus, UiKey>> = {
       <h1 id="queue-title" tabindex="-1">
         {{ i18n.t('stall.queue', { stall: stallName() }) }}
       </h1>
+      <label class="alert-opt">
+        <input
+          type="checkbox"
+          data-testid="alert-toggle"
+          [checked]="alertOn()"
+          (change)="setAlert($any($event.target).checked)"
+        />
+        <span>{{ i18n.t('stall.alert') }}</span>
+      </label>
+      <p class="visually-hidden" aria-live="polite" data-testid="stall-announce">
+        {{ announcement() }}
+      </p>
       @if (message(); as e) {
         <p class="error" role="alert" data-testid="stall-error">{{ i18n.error(e) }}</p>
       }
@@ -237,6 +259,20 @@ const ACTION: Partial<Record<TicketStatus, UiKey>> = {
       flex-direction: column;
       gap: 0.4rem;
     }
+    .alert-opt {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 44px;
+      margin-bottom: 0.4rem;
+      cursor: pointer;
+    }
+    .alert-opt input {
+      width: 1.25rem;
+      height: 1.25rem;
+      margin: 0;
+      accent-color: #9a3412;
+    }
     .card--late {
       border-left: 0.35rem solid #b91c1c;
     }
@@ -361,7 +397,37 @@ export class StallScreen {
   /** "Now" for the ticket ages: read from the injected clock, refreshed on a timer. */
   readonly now = signal(this.clock());
 
+  private readonly chime = inject(CHIME);
+  private readonly storage: Storage | null =
+    typeof localStorage === 'undefined' ? null : localStorage;
+  /** This device's choice: ring (sound + vibration) when a new ticket arrives. Off by default. */
+  readonly alertOn = signal(loadAlertOn(this.storage));
+  /** Tables of the tickets that arrived last, read out by screen readers (polite live region). */
+  private readonly arrived = signal<readonly string[]>([]);
+  readonly announcement = computed(() => {
+    const tables = this.arrived();
+    return tables.length === 0
+      ? ''
+      : this.i18n.t('stall.arrived', { tables: tables.map((id) => this.table(id)).join(', ') });
+  });
+  /** Ticket ids already seen on this screen; null until the first queue is read. */
+  private known: Set<string> | null = null;
+
   constructor() {
+    // Tickets already queued when the screen opens are not "new arrivals"; later ones are.
+    effect(() => {
+      const queue = this.store.queue();
+      if (this.known === null) {
+        this.known = new Set(queue.map((t) => t.id));
+        return;
+      }
+      const fresh = arrivedTickets(this.known, queue);
+      for (const t of queue) this.known.add(t.id);
+      if (fresh.length === 0) return;
+      this.arrived.set(fresh.map((t) => t.tableId));
+      if (untracked(this.alertOn)) this.chime.ring();
+    });
+
     // Timers in a hidden tab may be slowed down by the browser, so also refresh when it is shown.
     const doc = inject(DOCUMENT);
     const refresh = (): void => this.now.set(this.clock());
@@ -406,6 +472,13 @@ export class StallScreen {
   time(t: Ticket): string {
     const d = new Date(t.steps[0]?.at ?? '');
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  /** Turned on by a tap, so the browser lets the page play the chime from then on. */
+  setAlert(on: boolean): void {
+    this.alertOn.set(on);
+    saveAlertOn(this.storage, on);
+    if (on) this.chime.prime();
   }
 
   /** "Just in" for the first minute, then "Waiting N min" (since the order came in). */

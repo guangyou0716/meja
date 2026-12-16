@@ -56,6 +56,12 @@ connection must not order everything twice.
   **Late** (a word and a red edge, not colour alone); a ready ticket is not. Times come from an injected clock
   (`CLOCK`), so the unit tests move time by hand and the browser test uses Playwright's fake clock — no test waits for
   real minutes.
+- **New-ticket alert (opt-in)**: a "Sound and vibration for new tickets" checkbox on the stall screen, off by default
+  and remembered on that device (`meja.stallAlert`). A ticket arriving from another tab rings once (a two-tone Web Audio
+  beep — no sound file, nothing fetched — plus a short vibration where the device has one). Browsers only allow sound
+  and vibration after the page has been tapped, so the chime checks `navigator.userActivation` and stays silent
+  instead of logging blocked-call warnings. Every arrival is also read out by screen readers through a polite live
+  region ("New ticket: Table 5"), with or without sound. The stall's own steps never ring.
 - **EN · BM · 中文** switch in the header of both screens (`aria-pressed`, each button has its own `lang`). The choice is
   saved in `localStorage` (`meja.locale`); a first visit follows the browser language. `<html lang>` (`en`, `ms`,
   `zh-Hans`) and the page title follow the switch.

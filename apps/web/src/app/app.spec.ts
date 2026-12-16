@@ -4,6 +4,8 @@ import { App } from './app';
 import { AGE_REFRESH_MS } from './stall/stall-screen';
 import { StallApp, stallIdFromSearch } from './stall/stall-app';
 import { CLOCK } from './state/clock';
+import { STORAGE_KEY } from './state/storage';
+import { ALERT_KEY, CHIME } from './stall/ticket-alert';
 import { testProviders } from './state/test-utils';
 
 async function render(search = ''): Promise<{ fixture: ComponentFixture<App>; el: HTMLElement }> {
@@ -213,6 +215,82 @@ describe('App (customer screen)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('a ticket arriving from another tab is announced, and rings only when the stall turned sound on', async () => {
+    const first = await render('?table=t2');
+    first.fixture.componentInstance.store.addToCart({ itemId: 'nasi-lemak-biasa', qty: 1 });
+    first.fixture.componentInstance.store.place();
+    TestBed.tick();
+    first.fixture.destroy();
+    TestBed.resetTestingModule();
+
+    const chime = { prime: vi.fn(), ring: vi.fn() };
+    const { fixture, el } = await renderStall('?stall=nasi-lemak', [
+      ...testProviders(),
+      { provide: CHIME, useValue: chime }
+    ]);
+    const announce = (): string => text(el.querySelector('[data-testid="stall-announce"]'));
+    const toggle = el.querySelector<HTMLInputElement>('[data-testid="alert-toggle"]')!;
+    // What was already queued when the screen opened is not an arrival.
+    expect(announce()).toBe('');
+    expect(toggle.checked).toBe(false);
+
+    /** Another tab (a customer at `tableId`) saves one more nasi lemak ticket. */
+    let n = 0;
+    const arrive = async (tableId: string): Promise<void> => {
+      const doc = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+      const tickets = doc.data.book.tickets;
+      tickets.push({ ...tickets[0], id: `other-${++n}-nasi-lemak`, tableId, status: 'new' });
+      const raw = JSON.stringify(doc);
+      localStorage.setItem(STORAGE_KEY, raw);
+      dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY, newValue: raw }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+
+    // Off: announced for screen readers, no sound.
+    await arrive('t5');
+    expect(announce()).toBe('New ticket: Table 5');
+    expect(chime.ring).not.toHaveBeenCalled();
+
+    // On (a tap): primes audio, is remembered on this device, rings once per arrival.
+    toggle.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(chime.prime).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(ALERT_KEY)).toBe('on');
+    await arrive('t6');
+    expect(chime.ring).toHaveBeenCalledTimes(1);
+    expect(announce()).toBe('New ticket: Table 6');
+
+    // The stall's own steps are not arrivals.
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="advance"]')!);
+    expect(chime.ring).toHaveBeenCalledTimes(1);
+
+    // The announcement follows the language switch.
+    await click(fixture, el.querySelector<HTMLElement>('[data-testid="lang-zh"]')!);
+    expect(announce()).toBe('新单：6 号桌');
+    expect(text(toggle.parentElement)).toBe('新单时响铃并振动');
+
+    // Off again: forgotten, silent.
+    toggle.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(localStorage.getItem(ALERT_KEY)).toBeNull();
+    await arrive('t7');
+    expect(chime.ring).toHaveBeenCalledTimes(1);
+  });
+
+  it('the sound choice is kept for the next visit of the stall screen', async () => {
+    localStorage.setItem(ALERT_KEY, 'on');
+    const chime = { prime: vi.fn(), ring: vi.fn() };
+    const { el } = await renderStall('?stall=drinks', [
+      ...testProviders(),
+      { provide: CHIME, useValue: chime }
+    ]);
+    expect(el.querySelector<HTMLInputElement>('[data-testid="alert-toggle"]')!.checked).toBe(true);
+    expect(chime.ring).not.toHaveBeenCalled();
   });
 
   it('cancelling asks for a reason first and shows it', async () => {
